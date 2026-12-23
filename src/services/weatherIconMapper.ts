@@ -1,5 +1,5 @@
-// Maps WeatherAPI condition codes to custom animated weather icons
-// WeatherAPI condition codes: https://www.weatherapi.com/docs/weather_conditions.json
+// Maps condition codes (WMO mapped server-side) to custom animated icons
+// Codes match the icon map below.
 
 export interface WeatherCondition {
   code: number;

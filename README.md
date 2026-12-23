@@ -26,11 +26,10 @@ Create a `.env` file in the root directory:
 
 ```env
 VITE_MAPBOX_TOKEN=your_mapbox_token
-VITE_NEWS_API_KEY=your_news_api_key
-VITE_WEATHER_API_KEY=your_weather_api_key
+NEWS_API_KEY=your_currents_key
 ```
 
-You can get keys from Mapbox, NewsAPI, and WeatherAPI. Keep real keys out of version control.
+News uses Currents through the serverless `/api/news` route, so `NEWS_API_KEY` stays server side in Vercel and never reaches the browser. Weather uses Open-Meteo through `/api/weather` and needs no key. Keep real keys out of version control.
 
 ## Run locally
 
