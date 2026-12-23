@@ -76,20 +76,28 @@ const normTitle = s => s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g
 const normUrl = s => { try{const u=new URL(s);return (u.hostname+u.pathname).replace(/\/$/,'').toLowerCase();}catch{return s.toLowerCase();} };
 export default async function handler(req,res){
   if(req.method!=='GET') return res.status(405).json({error:'Method not allowed'});
-  const raw = String(req.query.state||'').trim().slice(0,60);
-  const requestedState = STATES.has(raw.toLowerCase()) ? titleCase(raw.toLowerCase()) : 'India';
-  const hit = cache.get(requestedState);
+  const rawPlace = String(req.query.place||req.query.state||'').trim().slice(0,80).replace(/[^\p{L}\p{N} ,.'-]/gu,'');
+  const rawCountry = String(req.query.country||'').trim().slice(0,60).replace(/[^\p{L} .'-]/gu,'');
+  const isIndianState = STATES.has(rawPlace.toLowerCase());
+  const requestedState = isIndianState ? titleCase(rawPlace.toLowerCase())
+    : (rawPlace.replace(/\s+(India|United States|United Kingdom)$/i,'') || 'India');
+  const country = rawCountry || (isIndianState || /india$/i.test(rawPlace) ? 'India' : '');
+  const query = rawPlace || 'India';
+  const hit = cache.get(query+'|'+country);
   if(hit && Date.now()-hit.t < TTL){
     res.setHeader('Cache-Control','s-maxage=3600, stale-while-revalidate=600');
     return res.status(200).json(hit.body);
   }
   const key = String(process.env.NEWS_API_KEY||'').trim().replace(/^["']|["']$/g,'').replace(/^Bearer\s+/i,'').trim();
-  const q = encodeURIComponent(requestedState==='India' ? 'India' : requestedState+' India');
+  const q = encodeURIComponent(query);
+  const EDITIONS = {'India':['en-IN','IN'],'United States':['en-US','US'],'United Kingdom':['en-GB','GB'],'Australia':['en-AU','AU'],'Canada':['en-CA','CA'],'United Arab Emirates':['en-AE','AE'],'Singapore':['en-SG','SG'],'Pakistan':['en-PK','PK'],'Bangladesh':['en-BD','BD'],'Nepal':['en-NP','NP'],'Sri Lanka':['en-LK','LK'],'New Zealand':['en-NZ','NZ'],'South Africa':['en-ZA','ZA'],'Ireland':['en-IE','IE'],'Philippines':['en-PH','PH'],'Malaysia':['en-MY','MY'],'Indonesia':['en-ID','ID'],'Hong Kong':['en-HK','HK']};
+  const [hl,gl] = EDITIONS[country] || ['en-US','US'];
+  const isIndia = country==='India';
   const jobs = [
-    fetchCurrents(requestedState,key),
-    fetchRss(`https://news.google.com/rss/search?q=${q}&hl=en-IN&gl=IN&ceid=IN:en`,'Google News','Google News'),
-    fetchRss('https://feeds.bbci.co.uk/news/world/asia/india/rss.xml','BBC','BBC News'),
-    fetchRss('https://www.theguardian.com/world/india/rss','Guardian','The Guardian'),
+    fetchCurrents(query,key),
+    fetchRss(`https://news.google.com/rss/search?q=${q}&hl=${hl}&gl=${gl}&ceid=${gl}:en`,'Google News','Google News'),
+    fetchRss(isIndia?'https://feeds.bbci.co.uk/news/world/asia/india/rss.xml':'https://feeds.bbci.co.uk/news/world/rss.xml','BBC','BBC News'),
+    fetchRss(isIndia?'https://www.theguardian.com/world/india/rss':'https://www.theguardian.com/world/rss','Guardian','The Guardian'),
   ];
   const settled = await Promise.allSettled(jobs);
   const providers = ['Currents','Google News','BBC','Guardian'];
@@ -114,10 +122,10 @@ export default async function handler(req,res){
   const relevance = a => (a.title+' '+(a.description||'')).toLowerCase().includes(needle) ? 1 : 0;
   merged.sort((a,b)=> relevance(b)-relevance(a) || Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
   const articles = merged.slice(0,20);
-  const body = {status:'ok',state:requestedState,requestedState,articles,
+  const body = {status:'ok',state:requestedState,requestedState,place:requestedState,country,query,articles,
     sources,totalResults:articles.length,
     upstreamStatus:upstreamStatuses[0],upstreamStatuses};
-  if(articles.length) cache.set(requestedState,{t:Date.now(),body});
+  if(articles.length) cache.set(query+'|'+country,{t:Date.now(),body});
   res.setHeader('Cache-Control',articles.length?'s-maxage=3600, stale-while-revalidate=600':'no-store');
   return res.status(200).json(body);
 }

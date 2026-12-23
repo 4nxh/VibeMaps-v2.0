@@ -19,7 +19,7 @@ import GlobalRanking from '../components/GlobalRanking';
 import WeatherCard from '../components/WeatherCard';
 import { getInitialCityVibes, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
 import { fetchNewsForState } from '../services/newsApi';
-import { resolveNewsState } from '../services/stateNews';
+import { resolveNewsPlace } from '../services/stateNews';
 import { CityVibe, FeedItem } from '../types/vibe';
 import { Input } from '../components/ui/input';
 // parseToken import removed - no longer needed with embedded token
@@ -78,16 +78,16 @@ const Dashboard: React.FC = () => {
 
   const selectedCity = cities.find(c => c.id === selectedCityId) || cities[0];
   const [newsState, setNewsState] = useState<string>(() =>
-    resolveNewsState(selectedCity.name, selectedCity.state));
+    resolveNewsPlace(selectedCity.name, selectedCity.state).label);
 
   const refreshCityData = useCallback(async (cityName: string, replaceAll: boolean = false, stateHint?: string) => {
     setIsUpdating(true);
     
     try {
       // Fetch state level news for the selected city
-      const state = resolveNewsState(cityName, stateHint);
-      setNewsState(state);
-      const newsArticles = await fetchNewsForState(state);
+      const place = resolveNewsPlace(cityName, stateHint);
+      setNewsState(place.label);
+      const newsArticles = await fetchNewsForState(place.query, place.country);
       
       const newFeedItems = newsArticles.slice(0, 20);
       
@@ -191,7 +191,9 @@ const Dashboard: React.FC = () => {
     );
     
     const region = location.context?.find(c => c.id.startsWith('region'))?.text;
-    const state = resolveNewsState(locationName, region || location.place_name);
+    const country = location.context?.find(c => c.id.startsWith('country'))?.text;
+    const place = resolveNewsPlace(locationName, location.place_name);
+    const state = place.country === 'India' ? place.label : location.place_name;
 
     if (!existingCity) {
       // Generate vibe data for the new location
@@ -204,13 +206,11 @@ const Dashboard: React.FC = () => {
       setSelectedCityId(newCity.id);
 
       // Fetch and replace feed with state level news
-      refreshCityData(locationName, true, state);
+      refreshCityData(locationName, true, location.place_name);
     } else {
-      // If city exists, just select it
       setSelectedCityId(existingCity.id);
-      refreshCityData(existingCity.name, true, existingCity.state); // Replace feed when selecting existing city
+      refreshCityData(existingCity.name, true, existingCity.state);
     }
-    
     // Notify map component to fly to this location
     const event = new CustomEvent('flyToLocation', {
       detail: {
@@ -231,7 +231,8 @@ const Dashboard: React.FC = () => {
       c => c.name.toLowerCase() === locationName.toLowerCase()
     );
     
-    const state = resolveNewsState(locationName, placeName);
+    const place = resolveNewsPlace(locationName, placeName);
+    const state = place.country === 'India' ? place.label : (placeName || locationName);
 
     if (!existingCity) {
       // Generate vibe data for the new location
@@ -244,7 +245,7 @@ const Dashboard: React.FC = () => {
       setSelectedCityId(newCity.id);
       
       // Fetch and replace feed with state level news
-      refreshCityData(locationName, true, state);
+      refreshCityData(locationName, true, placeName || state);
     } else {
       // If city exists, just select it
       setSelectedCityId(existingCity.id);

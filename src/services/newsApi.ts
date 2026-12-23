@@ -81,11 +81,11 @@ const analyzeSentiment = (text: string): { sentiment: Sentiment; score: number }
   }
 };
 
-export const fetchNewsForState = async (stateName: string): Promise<FeedItem[]> => {
+export const fetchNewsForState = async (stateName: string, country = ''): Promise<FeedItem[]> => {
 
   try {
     // News is state level, never town or city level
-    const url = `/api/news?state=${encodeURIComponent(stateName)}`;
+    const url = `/api/news?place=${encodeURIComponent(stateName)}${country ? `&country=${encodeURIComponent(country)}` : ''}`;
     
     const response = await fetch(url);
     
