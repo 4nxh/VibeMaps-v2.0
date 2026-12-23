@@ -68,7 +68,7 @@ async function fetchCurrents(state,key){
     return {source:{id:null,name},provider:'Currents',author:name,title:String(a.title),
       description:a.description||null,url:String(a.url),
       urlToImage:a.image&&a.image!=='None'?a.image:null,
-      publishedAt:(()=>{const raw=String(a.published||a.publishedAt||'');const d=new Date(raw.replace(' ','T'));return isNaN(d.getTime())?new Date().toISOString():d.toISOString();})(),content:a.description||null};
+      publishedAt:(()=>{const raw=String(a.published||a.publishedAt||'').trim();let d=new Date(raw);if(isNaN(d.getTime()))d=new Date(raw.replace(' ','T').replace(/\s*([+-]\d{2})(\d{2})$/,'$1:$2'));return isNaN(d.getTime())?new Date(0).toISOString():d.toISOString();})(),content:a.description||null};
   });
   return {provider:'Currents',status:r.status,articles};
 }
