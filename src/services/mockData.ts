@@ -1,11 +1,11 @@
 import { FeedItem, CityVibe, Sentiment } from "../types/vibe";
 
-const CITIES: Record<string, { coords: [number, number]; safety: number }> = {
-  "Delhi": { coords: [28.6139, 77.2090], safety: 68 },
-  "Uttar Pradesh": { coords: [26.8467, 80.9462], safety: 65 },
-  "Mumbai": { coords: [19.0760, 72.8777], safety: 70 },
-  "Himachal Pradesh": { coords: [31.1048, 77.1734], safety: 85 },
-  "Bangalore": { coords: [12.9716, 77.5946], safety: 75 }
+const CITIES: Record<string, { coords: [number, number]; safety: number; state: string }> = {
+  "Delhi": { coords: [28.6139, 77.2090], safety: 68, state: "Delhi" },
+  "Uttar Pradesh": { coords: [26.8467, 80.9462], safety: 65, state: "Uttar Pradesh" },
+  "Mumbai": { coords: [19.0760, 72.8777], safety: 70, state: "Maharashtra" },
+  "Himachal Pradesh": { coords: [31.1048, 77.1734], safety: 85, state: "Himachal Pradesh" },
+  "Bangalore": { coords: [12.9716, 77.5946], safety: 75, state: "Karnataka" }
 };
 
 const MOCK_MESSAGES = [
@@ -91,6 +91,7 @@ export const getInitialCityVibes = (): CityVibe[] => {
       activityComponent,
       safetyComponent: data.safety,
       coordinates: data.coords,
+      state: data.state,
       trend: Array.from({ length: 24 }).map((_, i) => 
         vibeScore + Math.sin(i / 3 + getSeededRandom(name, 3)) * 8
       )
@@ -118,7 +119,7 @@ export const simulateCityUpdate = (city: CityVibe): CityVibe => {
 };
 
 // Generate vibe data for any searched location
-export const generateVibeForLocation = (name: string, coordinates: [number, number]): CityVibe => {
+export const generateVibeForLocation = (name: string, coordinates: [number, number], state?: string): CityVibe => {
   // Use coordinate-based seed for consistency (same location = same scores)
   const latSeed = Math.abs(Math.sin(coordinates[0] * 43758.5453));
   const lngSeed = Math.abs(Math.cos(coordinates[1] * 43758.5453));
@@ -138,6 +139,7 @@ export const generateVibeForLocation = (name: string, coordinates: [number, numb
     activityComponent: activity,
     safetyComponent: safety,
     coordinates,
+    state,
     // Generate smooth trend line based on base score
     trend: Array.from({ length: 24 }).map((_, i) => baseVibe + Math.sin(i / 3 + combinedSeed) * 8)
   };

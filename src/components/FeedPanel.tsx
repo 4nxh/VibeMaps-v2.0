@@ -6,15 +6,15 @@ import { Twitter, MessageSquare, Globe, Newspaper, ExternalLink, Loader2 } from 
 interface FeedPanelProps {
   items: FeedItem[];
   cityName?: string;
+  stateName?: string;
   isLoading?: boolean;
 }
 
-const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, isLoading = false }) => {
-  // Extract city name from feed items if not provided
-  const extractedCity = cityName || items[0]?.content.split(':')[0] || 'City';
-  
-  // Create Twitter search URL for the city
-  const twitterSearchUrl = `https://twitter.com/search?q=${encodeURIComponent(extractedCity)}&src=typed_query&f=live`;
+const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoading = false }) => {
+  // News is state level; the selected city only picks the state
+  const newsPlace = stateName || cityName || 'India';
+
+  const twitterSearchUrl = `https://twitter.com/search?q=${encodeURIComponent(newsPlace)}&src=typed_query&f=live`;
   
   return (
     <div className="rounded-xl overflow-hidden flex flex-col h-full border border-cyber-border bg-card shadow-2xl">
@@ -23,7 +23,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, isLoading = fals
           <div className="flex items-center gap-2">
             <Globe size={16} className="text-primary" />
             <span className="text-xs font-black uppercase tracking-widest text-foreground">
-              Live Ingestion Feed
+              {newsPlace} News
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -43,7 +43,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, isLoading = fals
         >
           <Twitter size={14} className="text-primary group-hover:scale-110 transition-transform" />
           <span className="text-[10px] font-black uppercase tracking-widest text-primary">
-            View Live Tweets for {extractedCity}
+            View Live Tweets for {newsPlace}
           </span>
           <ExternalLink size={10} className="text-primary" />
         </a>

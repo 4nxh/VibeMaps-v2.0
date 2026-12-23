@@ -11,7 +11,7 @@ interface CyberMapProps {
   onSelectCity: (id: string) => void;
   isUpdating?: boolean;
   mapboxToken: string;
-  onMapClick?: (coordinates: [number, number], locationName: string) => void;
+  onMapClick?: (coordinates: [number, number], locationName: string, placeName?: string) => void;
 }
 
 const CyberMap: React.FC<CyberMapProps> = ({ 
@@ -115,7 +115,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
             }, 3000);
             
             // Call the callback with coordinates and location name
-            onMapClick([lat, lng], locationName);
+            onMapClick([lat, lng], locationName, data.features[0].place_name);
           }
         } catch (error) {
           console.error('Reverse geocoding error:', error);

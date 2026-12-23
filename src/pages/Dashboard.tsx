@@ -18,7 +18,8 @@ import FeedPanel from '../components/FeedPanel';
 import GlobalRanking from '../components/GlobalRanking';
 import WeatherCard from '../components/WeatherCard';
 import { getInitialCityVibes, generateMockFeed, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
-import { fetchNewsForCity } from '../services/newsApi';
+import { fetchNewsForState } from '../services/newsApi';
+import { resolveNewsState } from '../services/stateNews';
 import { CityVibe, FeedItem } from '../types/vibe';
 import { Input } from '../components/ui/input';
 // parseToken import removed - no longer needed with embedded token
@@ -31,6 +32,7 @@ interface GeocodingResult {
   center: [number, number];
   place_type: string[];
   text: string;
+  context?: { id: string; text: string }[];
 }
 
 const Dashboard: React.FC = () => {
@@ -75,13 +77,17 @@ const Dashboard: React.FC = () => {
   const searchRef = useRef<HTMLDivElement>(null);
 
   const selectedCity = cities.find(c => c.id === selectedCityId) || cities[0];
+  const [newsState, setNewsState] = useState<string>(() =>
+    resolveNewsState(selectedCity.name, selectedCity.state));
 
-  const refreshCityData = useCallback(async (cityName: string, replaceAll: boolean = false) => {
+  const refreshCityData = useCallback(async (cityName: string, replaceAll: boolean = false, stateHint?: string) => {
     setIsUpdating(true);
     
     try {
-      // Fetch real news from News API
-      const newsArticles = await fetchNewsForCity(cityName);
+      // Fetch state level news for the selected city
+      const state = resolveNewsState(cityName, stateHint);
+      setNewsState(state);
+      const newsArticles = await fetchNewsForState(state);
       
       // Generate mock Twitter/X and Local News items - only city-specific content
       const mockItems = generateMockFeed(cityName);
@@ -128,14 +134,14 @@ const Dashboard: React.FC = () => {
 
   useEffect(() => {
     // When city changes, replace entire feed
-    refreshCityData(selectedCity.name, true);
+    refreshCityData(selectedCity.name, true, selectedCity.state);
     // Increased interval to 5 minutes (300000ms) for more stable scores
     const interval = setInterval(() => {
       // Periodic refresh - append new items
-      if (!isUpdating) refreshCityData(selectedCity.name, false);
+      if (!isUpdating) refreshCityData(selectedCity.name, false, selectedCity.state);
     }, 300000);
     return () => clearInterval(interval);
-  }, [selectedCity.name, refreshCityData, isUpdating]);
+  }, [selectedCity.name, selectedCity.state, refreshCityData, isUpdating]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -150,7 +156,7 @@ const Dashboard: React.FC = () => {
   const handleSelectCity = (id: string) => {
     setSelectedCityId(id);
     const city = cities.find(c => c.id === id);
-    if (city) refreshCityData(city.name, true); // Replace feed when manually selecting city
+    if (city) refreshCityData(city.name, true, city.state); // Replace feed when manually selecting city
     setSearchQuery('');
     setIsSearchFocused(false);
   };
@@ -196,22 +202,25 @@ const Dashboard: React.FC = () => {
       c => c.name.toLowerCase() === locationName.toLowerCase()
     );
     
+    const region = location.context?.find(c => c.id.startsWith('region'))?.text;
+    const state = resolveNewsState(locationName, region || location.place_name);
+
     if (!existingCity) {
       // Generate vibe data for the new location
-      const newCity = generateVibeForLocation(locationName, coordinates);
-      
+      const newCity = generateVibeForLocation(locationName, coordinates, state);
+
       // Add to cities list
       setCities(prev => [...prev, newCity]);
-      
+
       // Select this city
       setSelectedCityId(newCity.id);
-      
-      // Fetch and replace feed for the new location
-      refreshCityData(locationName, true);
+
+      // Fetch and replace feed with state level news
+      refreshCityData(locationName, true, state);
     } else {
       // If city exists, just select it
       setSelectedCityId(existingCity.id);
-      refreshCityData(existingCity.name, true); // Replace feed when selecting existing city
+      refreshCityData(existingCity.name, true, existingCity.state); // Replace feed when selecting existing city
     }
     
     // Notify map component to fly to this location
@@ -228,15 +237,17 @@ const Dashboard: React.FC = () => {
   };
 
   // Handle map click to add new location
-  const handleMapClick = useCallback((coordinates: [number, number], locationName: string) => {
+  const handleMapClick = useCallback((coordinates: [number, number], locationName: string, placeName?: string) => {
     // Check if this location already exists in cities
     const existingCity = cities.find(
       c => c.name.toLowerCase() === locationName.toLowerCase()
     );
     
+    const state = resolveNewsState(locationName, placeName);
+
     if (!existingCity) {
       // Generate vibe data for the new location
-      const newCity = generateVibeForLocation(locationName, coordinates);
+      const newCity = generateVibeForLocation(locationName, coordinates, state);
       
       // Add to cities list
       setCities(prev => [...prev, newCity]);
@@ -244,12 +255,12 @@ const Dashboard: React.FC = () => {
       // Select this city
       setSelectedCityId(newCity.id);
       
-      // Fetch and replace feed for the new city
-      refreshCityData(locationName, true);
+      // Fetch and replace feed with state level news
+      refreshCityData(locationName, true, state);
     } else {
       // If city exists, just select it
       setSelectedCityId(existingCity.id);
-      refreshCityData(existingCity.name, true); // Replace feed when selecting existing city
+      refreshCityData(existingCity.name, true, existingCity.state); // Replace feed when selecting existing city
     }
   }, [cities, refreshCityData]);
 
@@ -262,7 +273,7 @@ const Dashboard: React.FC = () => {
       const remainingCity = cities.find(c => c.id !== cityId);
       if (remainingCity) {
         setSelectedCityId(remainingCity.id);
-        refreshCityData(remainingCity.name, true); // Replace feed when switching to remaining city
+        refreshCityData(remainingCity.name, true, remainingCity.state); // Replace feed when switching to remaining city
       }
     }
     
@@ -513,7 +524,7 @@ const Dashboard: React.FC = () => {
             </div>
 
             <div className="xl:col-span-4 h-[600px] xl:h-[880px]">
-              <FeedPanel items={feed} cityName={selectedCity.name} isLoading={isUpdating} />
+              <FeedPanel items={feed} cityName={selectedCity.name} stateName={newsState} isLoading={isUpdating} />
             </div>
           </div>
         ) : activeNav === 'rankings' ? (

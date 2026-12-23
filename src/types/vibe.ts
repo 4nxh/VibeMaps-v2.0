@@ -20,5 +20,6 @@ export interface CityVibe {
   activityComponent: number;
   safetyComponent: number;
   coordinates: [number, number]; // [lat, lng]
+  state?: string; // state used for news; weather stays city based
   trend: number[]; // Last 24 entries
 }
