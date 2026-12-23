@@ -1,23 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { Wind, Droplets, Eye, Gauge, Sun, Cloud, Loader2, Leaf, MapPin, Moon } from 'lucide-react';
 import { fetchWeatherData, WeatherData } from '../services/weatherApi';
+import type { CityVibe } from '../types/vibe';
 import { getWeatherIcon } from '../services/weatherIconMapper';
 
-const WeatherCard: React.FC<{ cityName: string }> = ({ cityName }) => {
+const WeatherCard: React.FC<{ city: CityVibe; country: string }> = ({ city, country }) => {
+  const { name, coordinates } = city;
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let live = true;
+    const controller = new AbortController();
     setIsLoading(true); setError(null);
-    fetchWeatherData(cityName).then(data => {
-      if (!live) return;
+    fetchWeatherData(name, coordinates, country, controller.signal).then(data => {
+      if (controller.signal.aborted) return;
       if (data) setWeather(data); else setError('Weather unavailable');
       setIsLoading(false);
     });
-    return () => { live = false; };
-  }, [cityName]);
+    return () => controller.abort();
+  }, [name, coordinates, country]);
 
   if (isLoading) return (
     <section className="px-4 pt-4" aria-label="Weather">
@@ -47,9 +49,9 @@ const WeatherCard: React.FC<{ cityName: string }> = ({ cityName }) => {
   const stats = [
     { icon: <Wind size={15} />, label: 'Wind', color: '#0a84ff', value: `${Math.round(weather.current.wind_kph)} km/h ${weather.current.wind_dir}` },
     { icon: <Droplets size={15} />, label: 'Humidity', color: '#64d2ff', value: `${weather.current.humidity}%` },
-    { icon: <Eye size={15} />, label: 'Visibility', color: '#bf5af2', value: `${weather.current.vis_km} km` },
+    { icon: <Eye size={15} />, label: 'Visibility', color: '#bf5af2', value: weather.current.vis_km == null ? '—' : `${weather.current.vis_km} km` },
     { icon: <Gauge size={15} />, label: 'Pressure', color: '#ff9f0a', value: `${weather.current.pressure_mb} mb` },
-    { icon: <Sun size={15} />, label: 'UV index', color: '#ffd60a', value: `${weather.current.uv}` },
+    { icon: <Sun size={15} />, label: 'UV index', color: '#ffd60a', value: weather.current.uv ?? '—' },
     { icon: <Cloud size={15} />, label: 'Cloud cover', color: '#5e8bff', value: `${weather.current.cloud}%` },
   ];
 
@@ -68,12 +70,12 @@ const WeatherCard: React.FC<{ cityName: string }> = ({ cityName }) => {
               {isDay ? <Sun size={12} /> : <Moon size={12} />}{isDay ? 'Day' : 'Night'}
             </span>
           </div>
-          <p className="mt-0.5 text-[12px] leading-4 text-white/75 truncate">{weather.location.country} · Current vibe</p>
-          <div className="mt-3 flex items-center gap-3">
-            <img src={iconPath} alt={weather.current.condition.text} className="w-14 h-14 shrink-0 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" />
-            <div className="min-w-0">
-              <p className="text-[52px] leading-[52px] font-light tracking-tight">{Math.round(weather.current.temp_c)}°</p>
-              <p className="text-[13px] leading-4 font-medium truncate">{weather.current.condition.text}</p>
+          <p className="mt-0.5 text-[12px] leading-4 text-white/75 truncate">{weather.location.country || 'Current weather'}</p>
+          <div className="mt-3 flex items-center flex-wrap gap-2">
+            <img src={iconPath} alt={weather.current.condition.text} className="w-11 h-11 shrink-0 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" />
+            <div className="flex-1 min-w-[74px]">
+              <p className="text-[44px] leading-[46px] font-light tracking-tight">{Math.round(weather.current.temp_c)}°</p>
+              <p className="text-[13px] leading-4 font-medium">{weather.current.condition.text}</p>
               <p className="text-[12px] leading-4 text-white/75">Feels like {Math.round(weather.current.feelslike_c)}°</p>
             </div>
           </div>
@@ -86,9 +88,9 @@ const WeatherCard: React.FC<{ cityName: string }> = ({ cityName }) => {
           </div>
           {aqi != null && aqiInfo ? (
             <>
-              <div className="mt-3 flex items-baseline gap-2 min-w-0">
+              <div className="mt-3 flex flex-col items-start gap-1 min-w-0">
                 <span className="text-[42px] leading-[42px] font-semibold tracking-tight tabular-nums">{Math.round(aqi)}</span>
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold truncate" style={{ color: aqiInfo.color }}>
+                <span className="inline-flex items-center gap-1.5 text-[13px] leading-4 font-semibold" style={{ color: aqiInfo.color }}>
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: aqiInfo.color }} />{aqiInfo.label}
                 </span>
               </div>

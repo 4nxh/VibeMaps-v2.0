@@ -12,7 +12,7 @@ const GlobalRanking: React.FC<Props> = ({ cities, onCitySelect, selectedCityId, 
       <div className="px-4 pt-5 pb-3 flex items-center justify-between gap-3 border-b hairline">
         <div>
           <h2 className="text-[22px] leading-7 font-semibold tracking-tight">Places</h2>
-          <p className="text-[13px] text-white/50">{ranked.length} saved · ranked by vibe score</p>
+          <p className="text-[13px] text-white/50">{ranked.length} saved · experimental scores</p>
         </div>
         <button onClick={() => setEditMode(!editMode)} className="press h-9 px-3 rounded-full glass text-sm font-semibold text-[#64d2ff] flex items-center">{editMode ? 'Done' : 'Edit'}</button>
       </div>
@@ -26,13 +26,13 @@ const GlobalRanking: React.FC<Props> = ({ cities, onCitySelect, selectedCityId, 
               <span className="block text-[12px] text-white/45 truncate">{city.state || ''}</span>
             </button>
             <span className="h-8 px-2.5 rounded-full glass flex items-center text-[14px] font-bold tabular-nums">{Math.round(city.vibeScore)}</span>
-            {editMode && onRemoveCity && (
+            {editMode && cities.length > 1 && onRemoveCity && (
               <button aria-label={`Remove ${city.name}`} onClick={() => onRemoveCity(city.id)} className="press w-8 h-8 rounded-full bg-white/[.07] flex items-center justify-center text-white/70"><X size={15} /></button>
             )}
           </div>
         ))}
       </div>
-      {editMode && <p className="px-4 py-3 text-[12px] text-white/50 border-t hairline">Search above to add a place.</p>}
+      {editMode && <p className="px-4 py-3 text-[12px] text-white/50 border-t hairline">Use map search to add a place.</p>}
     </section>
   );
 };

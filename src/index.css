@@ -18,6 +18,7 @@
  .press{transition:background .15s,color .15s,opacity .15s,transform .22s cubic-bezier(.34,1.56,.64,1)}.press:active{opacity:.75;transform:scale(.96)}
  .custom-scrollbar::-webkit-scrollbar{width:4px}.custom-scrollbar::-webkit-scrollbar-thumb{background:rgba(147,183,255,.3)}
  .no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+}
  /* Mapbox controls: one aligned column. Phone: right under search. Tablet: top right. Desktop: left under vibe chips. */
  .mapboxgl-ctrl-top-right{top:76px!important;right:12px!important}
  @media (min-width:768px){.mapboxgl-ctrl-top-right{top:14px!important;right:14px!important}}
@@ -31,5 +32,4 @@
  .mapboxgl-ctrl-bottom-right{right:0!important;bottom:0!important}
  .mapboxgl-ctrl-bottom-left{left:8px!important;bottom:6px!important}
  .mapboxgl-ctrl-logo{opacity:.85}
-}
 @layer base{ :focus-visible{outline:2px solid #0a84ff;outline-offset:2px} @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}} }

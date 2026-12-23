@@ -6,6 +6,7 @@ export interface FeedItem {
   source: 'Local News' | 'News API';
   category?: NewsCategory;
   provider?: string;
+  broaderCoverage?: boolean;
   author: string;
   content: string;
   timestamp: Date;

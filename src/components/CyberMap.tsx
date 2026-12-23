@@ -11,7 +11,7 @@ interface CyberMapProps {
   onSelectCity: (id: string) => void;
   isUpdating?: boolean;
   mapboxToken: string;
-  onMapClick?: (coordinates: [number, number], locationName: string, placeName?: string) => void;
+  onMapClick?: (coordinates: [number, number], locationName: string, placeName: string, featureId: string) => void;
 }
 
 const CyberMap: React.FC<CyberMapProps> = ({ 
@@ -28,6 +28,9 @@ const CyberMap: React.FC<CyberMapProps> = ({
   const [mapError, setMapError] = useState<string | null>(null);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
   const [satellite, setSatellite] = useState(false);
+  const onLocation = useRef(onMapClick);
+  const reverseRequest = useRef<AbortController | null>(null);
+  useEffect(() => { onLocation.current = onMapClick; }, [onMapClick]);
 
   useEffect(() => {
     if (!mapContainer.current || map.current) return;
@@ -65,9 +68,10 @@ const CyberMap: React.FC<CyberMapProps> = ({
       });
 
       // Slow rotation
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
       let userInteracting = false;
       const spinGlobe = () => {
-        if (!map.current || userInteracting) return;
+        if (!map.current || userInteracting || motion.matches) return;
         const zoom = map.current.getZoom();
         if (zoom < 5) {
           const center = map.current.getCenter();
@@ -78,22 +82,28 @@ const CyberMap: React.FC<CyberMapProps> = ({
 
       map.current.on('mousedown', () => { userInteracting = true; });
       map.current.on('mouseup', () => { userInteracting = false; spinGlobe(); });
+      map.current.on('touchstart', () => { userInteracting = true; });
       map.current.on('touchend', () => { userInteracting = false; spinGlobe(); });
       map.current.on('moveend', spinGlobe);
       
       // Add click handler for map
       map.current.on('click', async (e) => {
-        if (!onMapClick) return;
+        if (!onLocation.current || (e.originalEvent.target as Element).closest('.cyber-marker')) return;
+        reverseRequest.current?.abort();
+        const controller = new AbortController();
+        reverseRequest.current = controller;
         
-        const { lng, lat } = e.lngLat;
+        const { lng, lat } = e.lngLat.wrap();
         setIsReverseGeocoding(true);
         
         try {
           // Reverse geocode to get location name
           const response = await fetch(
-            `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${mapboxToken}&types=place,locality,region,country&limit=1`
+            `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${mapboxToken}&types=place,locality,region,country&limit=1`,
+            { signal: controller.signal }
           );
           const data = await response.json();
+          if (controller.signal.aborted || !map.current) return;
           
           if (data.features && data.features.length > 0) {
             const locationName = data.features[0].text || data.features[0].place_name;
@@ -116,12 +126,12 @@ const CyberMap: React.FC<CyberMapProps> = ({
             }, 3000);
             
             // Call the callback with coordinates and location name
-            onMapClick([lat, lng], locationName, data.features[0].place_name);
+            onLocation.current?.([lat, lng], locationName, data.features[0].place_name, data.features[0].id);
           }
         } catch (error) {
-          console.error('Reverse geocoding error:', error);
+          if (!controller.signal.aborted) console.error('Reverse geocoding error:', error);
         } finally {
-          setIsReverseGeocoding(false);
+          if (!controller.signal.aborted) setIsReverseGeocoding(false);
         }
       });
       
@@ -137,6 +147,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
     }
 
     return () => {
+      reverseRequest.current?.abort();
       markers.current.forEach(marker => marker.remove());
       map.current?.remove();
       map.current = null;
@@ -270,66 +281,28 @@ const CyberMap: React.FC<CyberMapProps> = ({
     }
   }, [cities, selectedCityId, onSelectCity]);
 
-  // Pan to selected city
+  // A score update must not recenter a map the user has panned.
+  const center = cities.find(c => c.id === selectedCityId)?.coordinates;
   useEffect(() => {
-    const city = cities.find(c => c.id === selectedCityId);
-    if (city && map.current) {
+    reverseRequest.current?.abort();
+    setIsReverseGeocoding(false);
+    if (center && map.current) {
       map.current.flyTo({
-        center: [city.coordinates[1], city.coordinates[0]],
+        center: [center[1], center[0]],
         zoom: 8,
         duration: 2000,
       });
     }
-  }, [selectedCityId, cities]);
-
-  // Listen for worldwide location search events
-  useEffect(() => {
-    const handleFlyToLocation = (event: CustomEvent) => {
-      const { coordinates, name } = event.detail;
-      if (map.current && coordinates) {
-        // Add a temporary pulse marker at the searched location
-        const pulseEl = document.createElement('div');
-        pulseEl.className = 'search-pulse-marker';
-        pulseEl.innerHTML = `
-          <div class="pulse-ring"></div>
-          <div class="pulse-core"></div>
-        `;
-        
-        const tempMarker = new mapboxgl.Marker({ element: pulseEl })
-          .setLngLat(coordinates)
-          .addTo(map.current);
-        
-        // Remove the pulse marker after animation completes
-        setTimeout(() => {
-          tempMarker.remove();
-        }, 3000);
-        
-        map.current.flyTo({
-          center: coordinates,
-          zoom: 12,
-          duration: 2000,
-          essential: true
-        });
-      }
-    };
-
-    window.addEventListener('flyToLocation', handleFlyToLocation as EventListener);
-    return () => {
-      window.removeEventListener('flyToLocation', handleFlyToLocation as EventListener);
-    };
-  }, []);
-
-  const selectedCity = cities.find(c => c.id === selectedCityId);
+  }, [center, selectedCityId]);
 
   if (mapError || !mapboxToken) {
     return (
-      <div className="relative w-full h-[500px] rounded-xl overflow-hidden border border-cyber-border bg-cyber-dark flex items-center justify-center">
+      <div className="relative w-full h-full rounded-xl overflow-hidden border border-cyber-border bg-cyber-dark flex items-center justify-center">
         <div className="text-center p-8">
           <AlertTriangle className="w-12 h-12 text-neon-orange mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-foreground mb-2">Mapbox Token Required</h3>
+          <h3 className="text-lg font-bold text-foreground mb-2">{mapError || "Map unavailable"}</h3>
           <p className="text-cyber-text text-sm max-w-md">
-            Enter your Mapbox public token in the input field above to enable the interactive map.
-            Get one at <span className="text-primary">mapbox.com</span>
+            {mapboxToken ? 'Try reloading the page or using a browser that supports WebGL.' : 'Map access is not configured. You can still browse saved places.'}
           </p>
         </div>
         {/* Fallback grid visualization */}

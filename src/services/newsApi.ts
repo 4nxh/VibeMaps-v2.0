@@ -1,4 +1,4 @@
-import { FeedItem, NewsCategory } from '../types/vibe';
+import { FeedItem, NewsCategory, Sentiment } from '../types/vibe';
 
 interface NewsArticle {
   source: {
@@ -13,6 +13,7 @@ interface NewsArticle {
   publishedAt: string;
   content: string | null;
   provider?: string;
+  broaderCoverage?: boolean;
 }
 
 interface NewsApiResponse {
@@ -81,54 +82,32 @@ const analyzeSentiment = (text: string): { sentiment: Sentiment; score: number }
   }
 };
 
-export const fetchNewsForState = async (stateName: string, country = ''): Promise<FeedItem[]> => {
+export const fetchNewsForState = async (stateName: string, country: string, signal: AbortSignal): Promise<FeedItem[]> => {
+  const params = new URLSearchParams({ place: stateName, country });
+  const response = await fetch(`/api/news?${params}`, { signal });
+  if (!response.ok) throw new Error(`News API error: ${response.status}`);
+  const data: NewsApiResponse = await response.json();
+  if (data.status !== 'ok') throw new Error('News unavailable');
 
-  try {
-    // News is state level, never town or city level
-    const url = `/api/news?place=${encodeURIComponent(stateName)}${country ? `&country=${encodeURIComponent(country)}` : ''}`;
-    
-    const response = await fetch(url);
-    
-    if (!response.ok) {
-      if (response.status === 426) {
-        console.warn('News API requires HTTPS upgrade');
-        return [];
-      }
-      throw new Error(`News API error: ${response.status}`);
-    }
-    
-    const data: NewsApiResponse = await response.json();
-    
-    if (data.status !== 'ok') {
-      console.error('News API returned error status:', data);
-      return [];
-    }
-    
-    // Convert articles to FeedItems
-    return data.articles
-      .filter(article => article.title && article.title !== '[Removed]')
-      .map(article => {
-        const combinedText = `${article.title} ${article.description || ''} ${article.content || ''}`;
-        const { sentiment, score } = analyzeSentiment(combinedText);
-        
-        return {
-          id: `news-${article.url}`,
-          source: 'News API' as const,
-          author: article.source.name,
-          content: article.title,
-          timestamp: (() => { const d = new Date(String(article.publishedAt||'').replace(' ','T')); return isNaN(d.getTime()) ? new Date(0) : d; })(),
-          sentiment,
-          sentimentScore: score,
-          category: categorizeNews(combinedText),
-          provider: article.provider,
-          url: article.url,
-          imageUrl: article.urlToImage || undefined
-        };
-      });
-  } catch (error) {
-    console.error('Error fetching news:', error);
-    return [];
-  }
+  return data.articles
+    .filter(article => article.title && article.title !== '[Removed]')
+    .map(article => {
+      const combinedText = `${article.title} ${article.description || ''} ${article.content || ''}`;
+      const { sentiment, score } = analyzeSentiment(combinedText);
+
+      return {
+        id: `news-${article.url}`,
+        source: 'News API' as const,
+        author: article.source.name,
+        content: article.title,
+        timestamp: (() => { const d = new Date(String(article.publishedAt||'').replace(' ','T')); return isNaN(d.getTime()) ? new Date(0) : d; })(),
+        sentiment,
+        sentimentScore: score,
+        category: categorizeNews(combinedText),
+        provider: article.provider,
+        broaderCoverage: article.broaderCoverage,
+        url: article.url,
+        imageUrl: article.urlToImage || undefined
+      };
+    });
 };
-
-

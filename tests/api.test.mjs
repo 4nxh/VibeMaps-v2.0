@@ -1,0 +1,98 @@
+// Run node --test from the repository root. No network calls or credentials required.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import news from '../api/news.js';
+import weather from '../api/weather.js';
+delete process.env.NEWS_API_KEY;
+async function call(fn,query) {
+  return fn({method:'GET',query},{
+    status(code){this.code=code;return this},
+    setHeader(){},
+    json(data){return {code:this.code,data}}
+  });
+}
+test('A total provider outage is distinguishable from an empty feed', async t=>{
+  t.mock.method(globalThis,'fetch', async()=>{throw Error('offline')});
+  const {code,data}=await call(news,{place:'Delhi India',country:'India'});
+  assert.equal(code,502);
+  assert.equal(data.status,'error');
+});
+const item=(title,date,id)=>`<item><title>${title}</title><link>https://example.org/${id}</link><pubDate>${date}</pubDate></item>`;
+test('A regional story survives a full page of newer world headlines',async t=>{
+  const world=Array.from({length:20},(_,i)=>item('Other world event '+i,'2026-03-13',i)).join('');
+  t.mock.method(globalThis,'fetch',async url=>new Response('<rss><channel>'+
+    (String(url).includes('google')?item('Local Oregon news','2026-03-12','local'):String(url).includes('bbc')?world:'')+'</channel></rss>'));
+  const {data}=await call(news,{place:'Oregon United States',country:'United States'});
+  assert.equal(data.articles.length,20);
+  assert.equal(data.articles[0].title,'Local Oregon news');
+  assert.equal(data.articles[0].broaderCoverage,false);
+  assert.equal(data.articles[1].broaderCoverage,true);
+});
+function forecast(t){
+  t.mock.method(globalThis,'fetch',async url=>Response.json(
+    String(url).includes('geocoding')?{results:[{name:'Paris',country:'France',latitude:48.8,longitude:2.35}]}:
+    String(url).includes('air-quality')?{current:{us_aqi:null,pm2_5:null,uv_index:0}}:
+    {current:{time:'2026-03-11T12:15',temperature_2m:17,weather_code:0},
+     hourly:{time:['2026-03-11T12:00','2026-03-11T13:00'],visibility:[2000,11000],uv_index:[0,4]}}));
+}
+test('A country mismatch cannot silently return a different country',async t=>{
+  forecast(t);
+  const {code,data}=await call(weather,{q:'Paris,United States'});
+  assert.ok(code===404 || (code===200 && data.location.country==='United States'),JSON.stringify(data.location));
+});
+test('Missing AQI stays unavailable',async t=>{
+  forecast(t);
+  const {data}=await call(weather,{q:'Paris,France'});
+  assert.ok(data.current.air_quality?.us_aqi==null,JSON.stringify(data.current.air_quality));
+});
+test('Visibility uses the current hour',async t=>{
+  forecast(t);
+  const {data}=await call(weather,{q:'Paris'});
+  assert.equal(data.current.vis_km,2);
+});
+test('A valid zero UV index is preserved',async t=>{
+  forecast(t);
+  const {data}=await call(weather,{q:'Paris, France'});
+  assert.equal(data.current.uv,0);
+});
+
+test('A successful empty feed is not an outage', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('<rss><channel></channel></rss>'));
+  const {code, data} = await call(news, {place:'Goa India', country:'India'});
+  assert.equal(code, 200);
+  assert.deepEqual(data.articles, []);
+});
+
+test('A provider failure still allows other regional results through', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (!url.includes('google')) throw Error('offline');
+    return new Response(item('Ontario update', '2026-03-12', 'ontario'));
+  });
+  const {code, data} = await call(news, {place:'Ontario Canada', country:'Canada'});
+  assert.equal(code, 200);
+  assert.equal(data.articles[0].broaderCoverage, false);
+});
+
+test('Coordinates skip geocoding and keep same-name cities separate', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const target = new URL(url);
+    calls.push([target.searchParams.get('latitude'), target.searchParams.get('longitude')]);
+    return Response.json({current:{temperature_2m:20, us_aqi:0}});
+  });
+  for (const [lat, lon, country] of [['33.66','-95.55','United States'], ['48.86','2.35','France']]) {
+    const {code, data} = await call(weather, {name:'Paris', lat, lon, country});
+    assert.equal(code, 200);
+    assert.equal(data.location.country, country);
+    assert.equal(data.current.air_quality.us_aqi, 0);
+    assert.deepEqual(calls.splice(0), [[lat,lon],[lat,lon]]);
+  }
+});
+
+test('Bad or incomplete coordinates are rejected without upstream requests', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw Error('unexpected'); });
+  for (const query of [{lat:'20'}, {lat:'',lon:'0'}, {lat:'91',lon:'0'}, {lat:'22',lon:'181'}, {lat:'foo',lon:'0'}]) {
+    assert.equal((await call(weather,query)).code, 400);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});

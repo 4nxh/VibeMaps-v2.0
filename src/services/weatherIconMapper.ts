@@ -46,7 +46,6 @@ export const getWeatherIcon = (conditionCode: number, isDay: boolean = true): st
     1117: { day: 'snowy-3-day.svg', night: 'snowy-3-night.svg' },
     
     // Blizzard
-    1117: { day: 'snowy-3-day.svg', night: 'snowy-3-night.svg' },
     
     // Fog
     1135: { day: 'fog-day.svg', night: 'fog-night.svg' },

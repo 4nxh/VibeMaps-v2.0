@@ -21,20 +21,20 @@ export interface WeatherData {
     cloud: number;
     feelslike_c: number;
     feelslike_f: number;
-    vis_km: number;
-    uv: number;
+    vis_km: number | null;
+    uv: number | null;
     gust_kph: number;
   };
   air_quality?: {
-    co: number;
-    no2: number;
-    o3: number;
-    so2: number;
-    pm2_5: number;
-    pm10: number;
-    'us-epa-index': number;
-    'gb-defra-index': number;
-    us_aqi?: number;
+    co: number | null;
+    no2: number | null;
+    o3: number | null;
+    so2: number | null;
+    pm2_5: number | null;
+    pm10: number | null;
+    'us-epa-index': number | null;
+    'gb-defra-index': number | null;
+    us_aqi?: number | null;
   };
 }
 
@@ -45,78 +45,17 @@ export interface WeatherApiResponse {
   };
 }
 
-export const fetchWeatherData = async (cityName: string): Promise<WeatherData | null> => {
-
+export const fetchWeatherData = async (
+  name: string, [lat, lon]: [number, number], country: string, signal: AbortSignal
+): Promise<WeatherData | null> => {
+  const params = new URLSearchParams({ name, country, lat: String(lat), lon: String(lon) });
   try {
-    // Add country disambiguation for common city names to get the right location
-    // WeatherAPI supports format: "city,country" or using coordinates
-    let query = cityName;
-    
-    // Map of ambiguous city names to their primary country
-    const cityCountryMap: Record<string, string> = {
-      'Delhi': 'India',
-      'Mumbai': 'India',
-      'Bangalore': 'India',
-      'Kolkata': 'India',
-      'Chennai': 'India',
-      'Hyderabad': 'India',
-      'Pune': 'India',
-      'Ahmedabad': 'India',
-      'Jaipur': 'India',
-      'Lucknow': 'India',
-      'Paris': 'France',
-      'London': 'United Kingdom',
-      'Moscow': 'Russia',
-      'Tokyo': 'Japan',
-      'Beijing': 'China',
-      'Sydney': 'Australia',
-      'Melbourne': 'Australia',
-      'Cairo': 'Egypt',
-      'Lagos': 'Nigeria',
-      'Lima': 'Peru',
-    };
-    
-    // Check if this city needs country specification
-    if (cityCountryMap[cityName]) {
-      query = `${cityName},${cityCountryMap[cityName]}`;
-    }
-    
-    // Fetch weather with AQI data
-    const url = `/api/weather?q=${encodeURIComponent(query)}`;
-    
-    console.log(`Fetching weather for: ${query}`);
-    
-    const response = await fetch(url);
-    
-    if (!response.ok) {
-      throw new Error(`Weather API error: ${response.status}`);
-    }
-    
-    const data: WeatherApiResponse = await response.json();
-    
-    return {
-      location: data.location,
-      current: {
-        temp_c: data.current.temp_c,
-        temp_f: data.current.temp_f,
-        is_day: data.current.is_day,
-        condition: data.current.condition,
-        wind_kph: data.current.wind_kph,
-        wind_dir: data.current.wind_dir,
-        pressure_mb: data.current.pressure_mb,
-        precip_mm: data.current.precip_mm,
-        humidity: data.current.humidity,
-        cloud: data.current.cloud,
-        feelslike_c: data.current.feelslike_c,
-        feelslike_f: data.current.feelslike_f,
-        vis_km: data.current.vis_km,
-        uv: data.current.uv,
-        gust_kph: data.current.gust_kph,
-      },
-      air_quality: data.current.air_quality,
-    };
+    const response = await fetch(`/api/weather?${params}`, { signal });
+    if (!response.ok) throw new Error(`Weather API error: ${response.status}`);
+    const { location, current }: WeatherApiResponse = await response.json();
+    return { location, current, air_quality: current.air_quality };
   } catch (error) {
-    console.error('Error fetching weather data:', error);
+    if (!signal.aborted) console.error('Error fetching weather data:', error);
     return null;
   }
 };

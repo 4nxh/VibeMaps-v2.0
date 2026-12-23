@@ -57,11 +57,13 @@ interface FeedPanelProps {
   cityName?: string;
   stateName?: string;
   isLoading?: boolean;
+  hasError: boolean;
+  onRetry: () => void;
   active: VibeFilter;
   onActiveChange: (v: VibeFilter) => void;
 }
 
-const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoading = false, active, onActiveChange }) => {
+const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoading = false, hasError, onRetry, active, onActiveChange }) => {
   const newsPlace = stateName || cityName || 'India';
   const counts = vibeCounts(items);
   const visible = active === 'All' ? items : items.filter(i => (i.category || 'General') === active);
@@ -109,6 +111,13 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
       <VibeChips counts={counts} active={active} onChange={onActiveChange} className="lg:hidden mt-3 -mx-4 px-4 pb-1" />
 
       <div className="mt-4 flex flex-col gap-3">
+        {hasError && (
+          <div role="alert" className="rounded-[20px] glass p-4 text-sm">
+            <p>{items.length ? 'Could not refresh news. Showing earlier stories.' : 'News is temporarily unavailable.'}</p>
+            <button onClick={onRetry} disabled={isLoading} className="press h-11 text-[#64d2ff] font-semibold">Retry</button>
+          </div>
+        )}
+        {featured?.broaderCoverage && <h3 className="font-semibold">Broader coverage</h3>}
         {featured && wrap(featured, 'press block relative overflow-hidden rounded-[22px] glass min-h-[196px]',
           <>
             {featured.imageUrl
@@ -125,10 +134,12 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
             </span>
           </>)}
 
-        {rest.map(item => {
+        {rest.map((item, index) => {
           const cat = (item.category || 'General') as NewsCategory;
           const { color, Icon } = VIBE_META[cat];
-          return wrap(item, 'press flex items-stretch gap-3 rounded-[20px] glass p-3',
+          return <React.Fragment key={item.id}>
+            {item.broaderCoverage && !visible[index].broaderCoverage && <h3 className="mt-2 font-semibold">Broader coverage</h3>}
+            {wrap(item, 'press flex items-stretch gap-3 rounded-[20px] glass p-3',
             <>
               {item.imageUrl
                 ? <img src={item.imageUrl} alt="" loading="lazy" className="w-[92px] h-[92px] rounded-[16px] object-cover shrink-0 bg-white/[.06] self-center"
@@ -145,12 +156,13 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
                 <span className="mt-1.5 text-[15px] leading-5 font-semibold text-white/95 line-clamp-3">{item.content}</span>
                 <span className="mt-auto pt-1.5 text-[12px] leading-4 font-medium text-white/50 truncate">{item.provider || item.author}</span>
               </span>
-            </>);
+            </>)}
+          </React.Fragment>;
         })}
 
-        {visible.length === 0 && (
+        {!hasError && visible.length === 0 && (
           <div className="rounded-[20px] glass px-5 py-10 text-center">
-            <p className="text-sm text-white/55">{isLoading ? 'Loading stories' : `No ${active} stories in ${newsPlace} right now.`}</p>
+            <p className="text-sm text-white/55">{isLoading ? 'Loading stories' : `No ${active === 'All' ? '' : active + ' '}stories in ${newsPlace} right now.`}</p>
           </div>
         )}
       </div>

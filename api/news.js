@@ -79,9 +79,11 @@ export default async function handler(req,res){
   const rawPlace = String(req.query.place||req.query.state||'').trim().slice(0,80).replace(/[^\p{L}\p{N} ,.'-]/gu,'');
   const rawCountry = String(req.query.country||'').trim().slice(0,60).replace(/[^\p{L} .'-]/gu,'');
   const isIndianState = STATES.has(rawPlace.toLowerCase());
-  const requestedState = isIndianState ? titleCase(rawPlace.toLowerCase())
-    : (rawPlace.replace(/\s+(India|United States|United Kingdom)$/i,'') || 'India');
   const country = rawCountry || (isIndianState || /india$/i.test(rawPlace) ? 'India' : '');
+  const suffix = ' ' + country.toLowerCase();
+  const requestedState = isIndianState ? titleCase(rawPlace.toLowerCase())
+    : country && rawPlace.toLowerCase().endsWith(suffix) ? rawPlace.slice(0,-suffix.length)
+    : rawPlace || 'India';
   const query = rawPlace || 'India';
   const hit = cache.get(query+'|'+country);
   if(hit && Date.now()-hit.t < TTL){
@@ -111,6 +113,10 @@ export default async function handler(req,res){
       merged.push(...s.value.articles);
     } else { sources[provider]=0; upstreamStatuses.push(0); }
   });
+  if (!upstreamStatuses.some(status => status >= 200 && status < 300)) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(502).json({status:'error', error:'News providers unavailable'});
+  }
   // Dedupe by normalized title or URL, keep first (Currents, then Google, BBC, Guardian)
   const seenT=new Set(), seenU=new Set();
   merged = merged.filter(a=>{
@@ -120,8 +126,8 @@ export default async function handler(req,res){
   });
   const needle = requestedState.toLowerCase();
   const relevance = a => (a.title+' '+(a.description||'')).toLowerCase().includes(needle) ? 1 : 0;
-  merged.sort((a,b)=> (Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
-  const articles = merged.slice(0,20);
+  merged.sort((a,b)=> relevance(b)-relevance(a) || (Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
+  const articles = merged.slice(0,20).map(a => ({ ...a, broaderCoverage: !relevance(a) }));
   const body = {status:'ok',state:requestedState,requestedState,place:requestedState,country,query,articles,
     sources,totalResults:articles.length,
     upstreamStatus:upstreamStatuses[0],upstreamStatuses};

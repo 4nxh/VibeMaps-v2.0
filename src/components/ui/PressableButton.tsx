@@ -13,6 +13,7 @@ import { motion, MotionProps } from 'framer-motion';
 import { snappySpring, PRESS_SCALE } from '../../lib/springs';
 
 interface PressableButtonProps extends Omit<MotionProps, 'whileTap' | 'transition'> {
+  className?: string;
   children: React.ReactNode;
   onPress?: () => void;
   disabled?: boolean;
@@ -68,6 +69,7 @@ export const PressableButton: React.FC<PressableButtonProps> = ({
  * Use for: List items, selectable cards
  */
 interface PressableCardProps extends Omit<MotionProps, 'whileTap' | 'whileHover'> {
+  className?: string;
   children: React.ReactNode;
   onPress?: () => void;
   disabled?: boolean;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X, Loader2, Map as MapIcon, MapPin, Bell, Settings, ChevronDown } from 'lucide-react';
 import CyberMap from '../components/CyberMap';
@@ -8,7 +9,7 @@ import WeatherCard from '../components/WeatherCard';
 import { getInitialCityVibes, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
 import { fetchNewsForState } from '../services/newsApi';
 import { resolveNewsPlace } from '../services/stateNews';
-import { CityVibe, FeedItem } from '../types/vibe';
+import { CityVibe } from '../types/vibe';
 // parseToken import removed - no longer needed with embedded token
 
 type NavItem = 'map' | 'rankings' | 'notifications' | 'settings';
@@ -49,75 +50,35 @@ const Dashboard: React.FC = () => {
     const saved = localStorage.getItem('vibemaps-selected-city');
     return saved || cities[0]?.id;
   });
-  const [feed, setFeed] = useState<FeedItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [isUpdating, setIsUpdating] = useState(false);
   // Embedded Mapbox token - no user input needed
   const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
-  // News API key from environment
   const [activeNav, setActiveNav] = useState<NavItem>('map');
   const [hasNotifications, setHasNotifications] = useState(true);
   const [geocodingResults, setGeocodingResults] = useState<GeocodingResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   const searchRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [activeVibe, setActiveVibe] = useState<VibeFilter>('All');
 
   const selectedCity = cities.find(c => c.id === selectedCityId) || cities[0];
-  const [newsState, setNewsState] = useState<string>(() =>
-    resolveNewsPlace(selectedCity.name, selectedCity.state).label);
+  const place = resolveNewsPlace(selectedCity.name, selectedCity.state);
+  const newsState = place.label;
+  const { data: feed = [], isFetching: isUpdating, isError, refetch } = useQuery({
+    queryKey: ['news', place.query, place.country],
+    queryFn: ({ signal }) => fetchNewsForState(place.query, place.country, signal),
+    refetchInterval: 300_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
 
-  const refreshCityData = useCallback(async (cityName: string, replaceAll: boolean = false, stateHint?: string) => {
-    setIsUpdating(true);
-    
-    try {
-      // Fetch state level news for the selected city
-      const place = resolveNewsPlace(cityName, stateHint);
-      setNewsState(place.label);
-      const newsArticles = await fetchNewsForState(place.query, place.country);
-      
-      const newFeedItems = newsArticles.slice(0, 20);
-      
-      // Sort by timestamp (newest first)
-      newFeedItems.sort((a, b) => (isNaN(b.timestamp.getTime())?0:b.timestamp.getTime()) - (isNaN(a.timestamp.getTime())?0:a.timestamp.getTime()));
-      
-      // If replaceAll is true (city changed), replace entire feed
-      // Otherwise, prepend new items (periodic refresh)
-      if (replaceAll) {
-        setFeed(newFeedItems);
-      } else {
-        setFeed(prev => [...newFeedItems, ...prev].slice(0, 30));
-      }
-      
-      setCities(prev => prev.map(c => 
-        c.name.toLowerCase() === cityName.toLowerCase() 
-          ? simulateCityUpdate(c) 
-          : c
-      ));
-    } catch (error) {
-      console.error('Error refreshing city data:', error);
-      const newFeedItems: FeedItem[] = [];
-      if (replaceAll) {
-        setFeed(newFeedItems);
-      } else {
-        setFeed(prev => [...newFeedItems.slice(0, 5), ...prev].slice(0, 30));
-      }
-    }
-    
-    setIsUpdating(false);
-  }, []);
-
+  // The experimental rankings change independently of network activity.
   useEffect(() => {
-    // When city changes, replace entire feed
-    refreshCityData(selectedCity.name, true, selectedCity.state);
-    // Increased interval to 5 minutes (300000ms) for more stable scores
-    const interval = setInterval(() => {
-      // Periodic refresh - append new items
-      if (!isUpdating) refreshCityData(selectedCity.name, false, selectedCity.state);
-    }, 300000);
-    return () => clearInterval(interval);
-  }, [selectedCity.name, selectedCity.state, refreshCityData, isUpdating]);
+    const timer = window.setInterval(() => {
+      setCities(prev => prev.map(c => c.id === selectedCityId ? simulateCityUpdate(c) : c));
+    }, 300_000);
+    return () => window.clearInterval(timer);
+  }, [selectedCityId]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -129,117 +90,68 @@ const Dashboard: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleSelectCity = (id: string) => {
+  const handleSelectCity = useCallback((id: string) => {
     setSelectedCityId(id);
-    const city = cities.find(c => c.id === id);
-    if (city) refreshCityData(city.name, true, city.state); // Replace feed when manually selecting city
+    setActiveVibe('All');
     setSearchQuery('');
     setIsSearchFocused(false);
-  };
+    setActiveNav('map');
+  }, []);
 
-  // Geocoding search for worldwide locations
   useEffect(() => {
-    const searchWorldwide = async () => {
-      if (!searchQuery.trim() || !mapboxToken) {
-        setGeocodingResults([]);
-        return;
-      }
-
-      setIsSearching(true);
+    setGeocodingResults([]);
+    const query = searchQuery.trim();
+    if (!query || !mapboxToken || !isSearchFocused) {
+      setIsSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setIsSearching(true);
+    const timer = window.setTimeout(async () => {
       try {
         const response = await fetch(
-          `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?access_token=${mapboxToken}&types=place,locality,neighborhood,address&limit=10`
+          `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${mapboxToken}&types=place,locality,neighborhood,address&limit=10`,
+          { signal }
         );
+        if (!response.ok) throw new Error('Place search failed');
         const data = await response.json();
-        setGeocodingResults(data.features || []);
+        if (!signal.aborted) setGeocodingResults(data.features || []);
       } catch (error) {
-        console.error('Geocoding error:', error);
-        setGeocodingResults([]);
+        if (!signal.aborted) console.error('Geocoding error:', error);
       } finally {
-        setIsSearching(false);
+        if (!signal.aborted) setIsSearching(false);
       }
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
     };
-
-    // Debounce search
-    const timeoutId = setTimeout(searchWorldwide, 300);
-    return () => clearTimeout(timeoutId);
-  }, [searchQuery, mapboxToken]);
+  }, [searchQuery, mapboxToken, isSearchFocused]);
 
   const filteredCities = cities.filter(city => 
     city.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleLocationSelect = (location: GeocodingResult) => {
-    const locationName = location.text || location.place_name;
-    const coordinates: [number, number] = [location.center[1], location.center[0]]; // [lat, lng]
-    
-    // Check if this location already exists in cities
-    const existingCity = cities.find(
-      c => c.name.toLowerCase() === locationName.toLowerCase()
-    );
-    
-    const region = location.context?.find(c => c.id.startsWith('region'))?.text;
-    const country = location.context?.find(c => c.id.startsWith('country'))?.text;
-    const place = resolveNewsPlace(locationName, location.place_name);
-    const state = place.country === 'India' ? place.label : location.place_name;
-
-    if (!existingCity) {
-      // Generate vibe data for the new location
-      const newCity = generateVibeForLocation(locationName, coordinates, state);
-
-      // Add to cities list
-      setCities(prev => [...prev, newCity]);
-
-      // Select this city
-      setSelectedCityId(newCity.id);
-
-      // Fetch and replace feed with state level news
-      refreshCityData(locationName, true, location.place_name);
-    } else {
-      setSelectedCityId(existingCity.id);
-      refreshCityData(existingCity.name, true, existingCity.state);
+  const selectLocation = (coordinates: [number, number], name: string, fullName: string, featureId: string) => {
+    const location = resolveNewsPlace(name, fullName);
+    const state = location.country === 'India' ? location.label : fullName;
+    // Legacy saved places have no Mapbox ID. Match those by name and region.
+    const id = `mapbox-${featureId}`;
+    const existing = cities.find(c => c.id === id || (
+      !c.id.startsWith('mapbox-') && c.name.toLowerCase() === name.toLowerCase() && c.state === state
+    ));
+    if (!existing) {
+      const city = generateVibeForLocation(name, coordinates, state);
+      setCities(prev => [...prev, { ...city, id }]);
     }
-    // Notify map component to fly to this location
-    const event = new CustomEvent('flyToLocation', {
-      detail: {
-        coordinates: location.center,
-        name: locationName
-      }
-    });
-    window.dispatchEvent(event);
-    
-    setSearchQuery('');
-    setIsSearchFocused(false);
+    handleSelectCity(existing?.id ?? id);
   };
 
-  // Handle map click to add new location
-  const handleMapClick = useCallback((coordinates: [number, number], locationName: string, placeName?: string) => {
-    // Check if this location already exists in cities
-    const existingCity = cities.find(
-      c => c.name.toLowerCase() === locationName.toLowerCase()
-    );
-    
-    const place = resolveNewsPlace(locationName, placeName);
-    const state = place.country === 'India' ? place.label : (placeName || locationName);
-
-    if (!existingCity) {
-      // Generate vibe data for the new location
-      const newCity = generateVibeForLocation(locationName, coordinates, state);
-      
-      // Add to cities list
-      setCities(prev => [...prev, newCity]);
-      
-      // Select this city
-      setSelectedCityId(newCity.id);
-      
-      // Fetch and replace feed with state level news
-      refreshCityData(locationName, true, placeName || state);
-    } else {
-      // If city exists, just select it
-      setSelectedCityId(existingCity.id);
-      refreshCityData(existingCity.name, true, existingCity.state); // Replace feed when selecting existing city
-    }
-  }, [cities, refreshCityData]);
+  const handleLocationSelect = (location: GeocodingResult) => {
+    const [lng, lat] = location.center;
+    selectLocation([lat, lng], location.text || location.place_name, location.place_name, location.id);
+  };
 
   const handleRemoveCity = (cityId: string) => {
     // Don't allow removing the last city
@@ -250,7 +162,7 @@ const Dashboard: React.FC = () => {
       const remainingCity = cities.find(c => c.id !== cityId);
       if (remainingCity) {
         setSelectedCityId(remainingCity.id);
-        refreshCityData(remainingCity.name, true, remainingCity.state); // Replace feed when switching to remaining city
+        setActiveVibe('All');
       }
     }
     
@@ -366,9 +278,9 @@ const Dashboard: React.FC = () => {
   );
 
   const mapSection = (extra = '') => (
-    <section className={`relative min-w-0 [&>div]:!h-full ${extra}`}>
+    <section className={`relative min-w-0 ${extra}`}>
       <CyberMap cities={cities} selectedCityId={selectedCityId} onSelectCity={handleSelectCity}
-        isUpdating={isUpdating} mapboxToken={mapboxToken} onMapClick={handleMapClick} />
+        isUpdating={isUpdating} mapboxToken={mapboxToken} onMapClick={selectLocation} />
       {/* Phone: search floats over the map, like the mock */}
       <div className="md:hidden absolute top-3 inset-x-3 z-50 flex">{searchBox(1)}</div>
       {/* Desktop: vibe chips over the map top */}
@@ -382,7 +294,7 @@ const Dashboard: React.FC = () => {
     <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[72px_minmax(0,1fr)_400px]">
       {rail}
       {mapSection('shrink-0 h-[46dvh] md:h-[44dvh] lg:h-auto lg:min-h-0')}
-      <aside className="panel relative z-20 flex-1 min-h-0 overflow-y-auto custom-scrollbar rounded-t-[28px] -mt-5 lg:mt-0 lg:rounded-none lg:border-l hairline shadow-[0_-16px_40px_rgba(0,0,0,.45)] lg:shadow-none pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-6 lg:pb-4">
+      <aside className="panel relative z-20 flex-1 min-h-0 overflow-y-auto custom-scrollbar rounded-t-[28px] -mt-5 lg:mt-0 lg:rounded-none lg:border-l hairline shadow-[0_-16px_40px_rgba(0,0,0,.45)] lg:shadow-none pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-4">
         <div className="lg:hidden pt-2.5 pb-1"><div className="w-10 h-[5px] rounded-full bg-white/30 mx-auto" /></div>
         {/* Sheet brand row on phone and tablet */}
         <div className="lg:hidden flex items-center gap-3 px-4 pt-2">
@@ -393,9 +305,9 @@ const Dashboard: React.FC = () => {
           </span>
         </div>
         <div className="md:grid md:grid-cols-[minmax(340px,420px)_minmax(0,1fr)] md:items-start lg:block">
-          <WeatherCard cityName={selectedCity.name} />
+          <WeatherCard key={selectedCity.id} city={selectedCity} country={place.country} />
           <FeedPanel items={feed} cityName={selectedCity.name} stateName={newsState} isLoading={isUpdating}
-            active={activeVibe} onActiveChange={setActiveVibe} />
+            hasError={isError} onRetry={() => refetch()} active={activeVibe} onActiveChange={setActiveVibe} />
         </div>
       </aside>
     </div>
@@ -426,8 +338,8 @@ const Dashboard: React.FC = () => {
         : activeNav === 'rankings' ? (
           <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[72px_400px_minmax(0,1fr)]">
             {rail}
-            <div className="flex-1 min-h-0 lg:border-r hairline pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0">
-              <GlobalRanking cities={cities} onCitySelect={(id) => { handleSelectCity(id); setActiveNav('map'); }} selectedCityId={selectedCityId} onRemoveCity={handleRemoveCity} />
+            <div className="flex-1 min-h-0 lg:border-r hairline pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-0">
+              <GlobalRanking cities={cities} onCitySelect={handleSelectCity} selectedCityId={selectedCityId} onRemoveCity={handleRemoveCity} />
             </div>
             {mapSection('relative hidden lg:block min-h-0')}
           </div>
@@ -435,7 +347,7 @@ const Dashboard: React.FC = () => {
           <div className="flex-1 min-h-0 flex lg:grid lg:grid-cols-[72px_minmax(0,1fr)]">
             {rail}
             <div className="flex-1 overflow-y-auto panel">
-              <div className="max-w-xl mx-auto px-4 py-8 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-8">
+              <div className="max-w-xl mx-auto px-4 py-8 pb-[calc(96px+env(safe-area-inset-bottom))] lg:pb-8">
                 <div className="flex items-center gap-3">
                   <span className="solid-icon w-12 h-12 !rounded-[15px]"
                     style={{ background: activeNav === 'notifications' ? '#ff9f0a' : '#5e8bff' }}>
@@ -461,7 +373,7 @@ const Dashboard: React.FC = () => {
       </main>
 
       {/* Phone tab bar: 4 equal columns, labels always visible */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-[90] material border-t hairline pb-[env(safe-area-inset-bottom)]" aria-label="Main">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-[90] material border-t hairline pb-[env(safe-area-inset-bottom)]" aria-label="Main">
         <div className="grid grid-cols-4 px-2 pt-1.5 pb-1">
           {NAV.map(({ id, label, Icon, color }) => (
             <button key={id} onClick={() => goNav(id)} aria-current={activeNav === id ? 'page' : undefined}

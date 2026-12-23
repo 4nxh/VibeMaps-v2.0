@@ -44,7 +44,7 @@ export const transformOnlyProps = [
 /**
  * Debounce function for expensive operations
  */
-export function debounce<T extends (...args: any[]) => any>(
+export function debounce<T extends (...args: never[]) => unknown>(
   func: T,
   wait: number
 ): (...args: Parameters<T>) => void {
@@ -58,7 +58,7 @@ export function debounce<T extends (...args: any[]) => any>(
 /**
  * Throttle function for scroll/resize events
  */
-export function throttle<T extends (...args: any[]) => any>(
+export function throttle<T extends (...args: never[]) => unknown>(
   func: T,
   limit: number
 ): (...args: Parameters<T>) => void {
@@ -228,7 +228,7 @@ export class DOMBatcher {
 /**
  * Memoize expensive calculations
  */
-export function memoize<T extends (...args: any[]) => any>(fn: T): T {
+export function memoize<T extends (...args: never[]) => unknown>(fn: T): T {
   const cache = new Map();
   
   return ((...args: Parameters<T>) => {
@@ -267,7 +267,7 @@ export const supportsHighRefreshRate = (): boolean => {
   if (typeof window === 'undefined') return false;
   
   // Check for 120Hz support (experimental)
-  const screen = window.screen as any;
+  const screen = window.screen as Screen & { refreshRate?: number };
   if (screen.refreshRate) {
     return screen.refreshRate >= 90;
   }
