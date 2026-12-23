@@ -36,7 +36,7 @@ export default async function handler(req,res){
     const {latitude, longitude} = place;
     const cur='temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
     const [wx,aq]=await Promise.all([
-      getJson(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=${cur}&hourly=visibility,uv_index&forecast_days=1&timezone=auto`),
+      getJson(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=${cur}&hourly=visibility,uv_index&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto`),
       getJson(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,uv_index&timezone=auto`).catch(()=>null),
     ]);
     const c=wx.current||{}, a=aq?.current||{};
@@ -51,6 +51,7 @@ export default async function handler(req,res){
     const d={
       location:{name:place.name,region:place.admin1||'',country:place.country||''},
       current:{
+        high_c:reading(wx.daily?.temperature_2m_max?.[0]),low_c:reading(wx.daily?.temperature_2m_min?.[0]),
         temp_c:tempC,temp_f:tempC*9/5+32,is_day:num(c.is_day,1),
         condition:{text,icon:'',code},
         wind_kph:num(c.wind_speed_10m),wind_dir:compass(c.wind_direction_10m),

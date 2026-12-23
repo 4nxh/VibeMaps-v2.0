@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import news from '../api/news.js';
 import weather from '../api/weather.js';
+import temperatures from '../api/temperatures.js';
 delete process.env.NEWS_API_KEY;
 async function call(fn,query) {
   return fn({method:'GET',query},{
@@ -33,6 +34,7 @@ function forecast(t){
     String(url).includes('geocoding')?{results:[{name:'Paris',country:'France',latitude:48.8,longitude:2.35}]}:
     String(url).includes('air-quality')?{current:{us_aqi:null,pm2_5:null,uv_index:0}}:
     {current:{time:'2026-03-11T12:15',temperature_2m:17,weather_code:0},
+     daily:{temperature_2m_max:[22],temperature_2m_min:[0]},
      hourly:{time:['2026-03-11T12:00','2026-03-11T13:00'],visibility:[2000,11000],uv_index:[0,4]}}));
 }
 test('A country mismatch cannot silently return a different country',async t=>{
@@ -95,4 +97,37 @@ test('Bad or incomplete coordinates are rejected without upstream requests', asy
     assert.equal((await call(weather,query)).code, 400);
   }
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('Daily forecast includes highs and lows, including zero', async t => {
+  forecast(t);
+  const { data } = await call(weather, {q:'Paris'});
+  assert.equal(data.current.high_c, 22);
+  assert.equal(data.current.low_c, 0);
+});
+
+test('Landmark temperatures share one request and preserve unavailable readings', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
+    const params = new URL(url).searchParams;
+    assert.equal(params.get('latitude'), '28.5,28.6');
+    assert.equal(params.get('longitude'), '77.1,77.2');
+    return Response.json([{current:{temperature_2m:0}}, {current:{}}]);
+  });
+  const {code, data} = await call(temperatures, {points:'28.5,77.1;28.6,77.2'});
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(code, 200);
+  assert.deepEqual(data, [0,null]);
+});
+
+test('Landmark temperature requests reject bad coordinates and oversized batches', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw Error('unexpected'); });
+  for (const points of ['', '91,5', '1,-181', '4,', '1,2;bad', Array(8).fill('1,2').join(';')]) {
+    assert.equal((await call(temperatures, {points})).code, 400);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('Unavailable landmark forecasts return an error', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, {status: 503}));
+  assert.equal((await call(temperatures, {points:'1,2'})).code, 502);
 });

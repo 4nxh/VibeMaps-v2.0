@@ -6,6 +6,8 @@ export interface WeatherData {
   };
   current: {
     temp_c: number;
+    high_c?: number | null;
+    low_c?: number | null;
     temp_f: number;
     is_day: number; // 1 for day, 0 for night
     condition: {

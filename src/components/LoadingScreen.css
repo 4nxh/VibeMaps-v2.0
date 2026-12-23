@@ -1,0 +1,103 @@
+.vm-loading, .vm-loading * { font-family: "Inter Variable", sans-serif; }
+.vm-loading { background: #000; color: #f0f4ff; }
+@media (max-height: 460px) {
+  .vm-loading section { transform: scale(.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vm-loading * { animation: none !important; }
+}
+@keyframes pinFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(1.5deg);
+  }
+}
+
+@keyframes shadowPulse {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleX(0.74);
+    opacity: 0.3;
+  }
+}
+
+@keyframes sonarRing {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%, 100% {
+    transform: scale(0.65) rotate(0deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.15) rotate(22deg);
+    opacity: 1;
+  }
+}
+
+@keyframes textRise {
+  0% {
+    transform: translateY(4px) scale(0.98);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes statusBreath {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-pin-stage {
+  animation: pinFloat 3.2s ease-in-out infinite;
+}
+
+.animate-pin-shadow {
+  animation: shadowPulse 3.2s ease-in-out infinite;
+}
+
+.animate-sonar-1 {
+  animation: sonarRing 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-sonar-2 {
+  animation: sonarRing 2.6s cubic-bezier(0.16, 1, 0.3, 1) 1.3s infinite;
+}
+
+.animate-sparkle-a {
+  animation: sparkleTwinkle 2.2s ease-in-out infinite;
+}
+
+.animate-sparkle-b {
+  animation: sparkleTwinkle 2.2s ease-in-out 0.75s infinite;
+}
+
+.animate-sparkle-c {
+  animation: sparkleTwinkle 2.2s ease-in-out 1.4s infinite;
+}
+
+.animate-text-rise {
+  animation: textRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-status-breath {
+  animation: statusBreath 2.4s ease-in-out infinite;
+}

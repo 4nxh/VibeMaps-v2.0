@@ -1,352 +1,222 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { CityVibe } from '../types/vibe';
-import { Layers, Loader2, AlertTriangle } from 'lucide-react';
+import { Compass, Layers, Loader2, Minus, Plus } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { colors, Landmark } from '../lib/vibes';
+import type { CityVibe, NewsCategory } from '../types/vibe';
 
-interface CyberMapProps {
+interface Props {
+  city: CityVibe;
   cities: CityVibe[];
-  selectedCityId: string;
+  points: Landmark[];
+  selected?: Landmark;
+  category: NewsCategory;
+  temperature?: number;
   onSelectCity: (id: string) => void;
-  isUpdating?: boolean;
+  onInspect: (point: Landmark) => void;
   mapboxToken: string;
-  onMapClick?: (coordinates: [number, number], locationName: string, placeName: string, featureId: string) => void;
+  onMapClick: (coordinates: [number, number], name: string, fullName: string, featureId: string) => void;
+  recenter: number;
 }
 
-const CyberMap: React.FC<CyberMapProps> = ({ 
-  cities, 
-  selectedCityId, 
-  onSelectCity, 
-  isUpdating = false,
-  mapboxToken,
-  onMapClick
-}) => {
-  const mapContainer = useRef<HTMLDivElement>(null);
-  const map = useRef<mapboxgl.Map | null>(null);
-  const markers = useRef<mapboxgl.Marker[]>([]);
-  const [mapError, setMapError] = useState<string | null>(null);
-  const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
-  const [satellite, setSatellite] = useState(false);
-  const onLocation = useRef(onMapClick);
-  const reverseRequest = useRef<AbortController | null>(null);
-  useEffect(() => { onLocation.current = onMapClick; }, [onMapClick]);
+const streets = 'mapbox://styles/mapbox/navigation-night-v1';
+const satellite = 'mapbox://styles/mapbox/satellite-streets-v12';
+const lngLat = ([lat, lng]: [number, number]): [number, number] => [lng, lat];
+
+function tintStreets(map: mapboxgl.Map) {
+  for (const layer of map.getStyle().layers) {
+    if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', '#091124');
+    if (layer.type === 'fill') {
+      if (/^water$/.test(layer.id)) map.setPaintProperty(layer.id, 'fill-color', '#10254b');
+      else if (/park|grass|wood/.test(layer.id)) map.setPaintProperty(layer.id, 'fill-color', '#0f2634');
+    }
+    if (layer.type === 'line' && /^(road|bridge|tunnel)-/.test(layer.id)) {
+      const major = /motorway|trunk|primary/.test(layer.id);
+      map.setPaintProperty(layer.id, 'line-color', major ? '#223c73' : '#17294d');
+    }
+  }
+}
+
+export default function CyberMap(props: Props) {
+  const { city, cities, points, selected, temperature, category, mapboxToken, recenter } = props;
+  const container = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<mapboxgl.Map>();
+  const [error, setError] = useState('');
+  const [finding, setFinding] = useState(false);
+  const [aerial, setAerial] = useState(false);
+  const callbacks = useRef(props);
+  const request = useRef<AbortController>();
+  useEffect(() => { callbacks.current = props; });
+  const coords = points.map(p => p.coordinates.join(',')).join(';');
+  const {data: readings} = useQuery<(number | null)[]>({
+    queryKey: ['pin-temperatures', coords],
+    enabled: Boolean(coords && map),
+    queryFn: async ({signal}) => {
+      const result = await fetch('/api/temperatures?points=' + encodeURIComponent(coords), {signal});
+      if (!result.ok) throw new Error('No pin temperatures');
+      return result.json();
+    },
+    staleTime: 1_800_000,
+    retry: false,
+  });
 
   useEffect(() => {
-    if (!mapContainer.current || map.current) return;
-    
-    if (!mapboxToken) {
-      setMapError("Mapbox token required");
+    if (!container.current || !mapboxToken) return;
+    let instance: mapboxgl.Map;
+    try {
+      instance = new mapboxgl.Map({
+        accessToken: mapboxToken, container: container.current, style: streets,
+        center: lngLat(callbacks.current.city.coordinates), zoom: 11, projection: 'mercator',
+      });
+    } catch {
+      setError('Map unavailable. Try a WebGL-enabled browser.');
       return;
     }
-
-    try {
-      mapboxgl.accessToken = mapboxToken;
-      
-      map.current = new mapboxgl.Map({
-        container: mapContainer.current,
-        style: 'mapbox://styles/mapbox/navigation-night-v1',
-        center: [0, 20],
-        zoom: 1.5,
-        pitch: 30,
-        projection: 'globe',
-      });
-
-      map.current.addControl(
-        new mapboxgl.NavigationControl({ visualizePitch: true }),
-        'top-right'
-      );
-
-      map.current.scrollZoom.disable();
-
-      map.current.on('style.load', () => {
-        map.current?.setFog({
-          color: 'rgb(5, 11, 29)',
-          'high-color': 'rgb(10, 28, 64)',
-          'horizon-blend': 0.2,
-        });
-      });
-
-      // Slow rotation
-      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-      let userInteracting = false;
-      const spinGlobe = () => {
-        if (!map.current || userInteracting || motion.matches) return;
-        const zoom = map.current.getZoom();
-        if (zoom < 5) {
-          const center = map.current.getCenter();
-          center.lng -= 0.5;
-          map.current.easeTo({ center, duration: 1000, easing: (n) => n });
-        }
-      };
-
-      map.current.on('mousedown', () => { userInteracting = true; });
-      map.current.on('mouseup', () => { userInteracting = false; spinGlobe(); });
-      map.current.on('touchstart', () => { userInteracting = true; });
-      map.current.on('touchend', () => { userInteracting = false; spinGlobe(); });
-      map.current.on('moveend', spinGlobe);
-      
-      // Add click handler for map
-      map.current.on('click', async (e) => {
-        if (!onLocation.current || (e.originalEvent.target as Element).closest('.cyber-marker')) return;
-        reverseRequest.current?.abort();
-        const controller = new AbortController();
-        reverseRequest.current = controller;
-        
-        const { lng, lat } = e.lngLat.wrap();
-        setIsReverseGeocoding(true);
-        
-        try {
-          // Reverse geocode to get location name
-          const response = await fetch(
-            `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${mapboxToken}&types=place,locality,region,country&limit=1`,
-            { signal: controller.signal }
-          );
-          const data = await response.json();
-          if (controller.signal.aborted || !map.current) return;
-          
-          if (data.features && data.features.length > 0) {
-            const locationName = data.features[0].text || data.features[0].place_name;
-            
-            // Add a temporary pulse marker at clicked location
-            const pulseEl = document.createElement('div');
-            pulseEl.className = 'search-pulse-marker';
-            pulseEl.innerHTML = `
-              <div class="pulse-ring"></div>
-              <div class="pulse-core"></div>
-            `;
-            
-            const tempMarker = new mapboxgl.Marker({ element: pulseEl })
-              .setLngLat([lng, lat])
-              .addTo(map.current!);
-            
-            // Remove the pulse marker after animation completes
-            setTimeout(() => {
-              tempMarker.remove();
-            }, 3000);
-            
-            // Call the callback with coordinates and location name
-            onLocation.current?.([lat, lng], locationName, data.features[0].place_name, data.features[0].id);
-          }
-        } catch (error) {
-          if (!controller.signal.aborted) console.error('Reverse geocoding error:', error);
-        } finally {
-          if (!controller.signal.aborted) setIsReverseGeocoding(false);
-        }
-      });
-      
-      // Change cursor on hover
-      map.current.on('mouseenter', () => {
-        if (map.current) map.current.getCanvas().style.cursor = 'crosshair';
-      });
-      
-      spinGlobe();
-    } catch (error) {
-      setMapError("Failed to initialize map");
-      console.error(error);
-    }
+    setMap(instance);
+    instance.on('style.load', () => {
+      if (!instance.getStyle().name?.toLowerCase().includes('satellite')) tintStreets(instance);
+    });
+    instance.on('click', async event => {
+      if ((event.originalEvent.target as Element).closest('.vm-pin')) return;
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      const {lat, lng} = event.lngLat.wrap();
+      setFinding(true);
+      setError('');
+      try {
+        const result = await fetch(
+          `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${mapboxToken}&types=place,locality,region,country&limit=1`,
+          {signal:controller.signal}
+        );
+        const feature = (await result.json()).features?.[0];
+        if (!feature) throw new Error();
+        if (!controller.signal.aborted) callbacks.current.onMapClick([lat,lng], feature.text, feature.place_name, feature.id);
+      } catch {
+        if (!controller.signal.aborted) setError('No place found here. Try another location.');
+      } finally {
+        if (!controller.signal.aborted) setFinding(false);
+      }
+    });
 
     return () => {
-      reverseRequest.current?.abort();
-      markers.current.forEach(marker => marker.remove());
-      map.current?.remove();
-      map.current = null;
+      request.current?.abort();
+      instance.remove();
     };
   }, [mapboxToken]);
 
-  // Update markers when cities change
   useEffect(() => {
-    if (!map.current) return;
+    if (!map) return;
+    request.current?.abort();
+    setFinding(false);
+    setError('');
+    const element = map.getContainer();
+    const fit = (duration: number) => {
+      if (!element.clientHeight || !element.clientWidth) return;
+      map.resize();
+      const small = element.clientHeight < 530;
+      const padding = {top:small ? 122 : 162, bottom:small ? 60 : 90, left:54, right:76};
+      if (points.length && element.clientHeight > 230) {
+        const bounds = new mapboxgl.LngLatBounds();
+        points.forEach(p => bounds.extend(lngLat(p.coordinates)));
+        bounds.extend(lngLat(city.coordinates));
+        map.fitBounds(bounds, {padding, maxZoom:14, duration, retainPadding:false});
+      } else {
+        map.flyTo({center:lngLat(city.coordinates), zoom:11, duration});
+      }
+    };
+    fit(650);
+    let width = element.clientWidth;
+    let height = element.clientHeight;
+    const resize = new ResizeObserver(() => {
+      if (width === element.clientWidth && height === element.clientHeight) return;
+      width = element.clientWidth;
+      height = element.clientHeight;
+      fit(0);
+    });
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, [map, city.coordinates, points, recenter]);
 
-    // Clear existing markers
-    markers.current.forEach(marker => marker.remove());
-    markers.current = [];
-
-    // Add new markers
-    const markerColors = ['#0a84ff', '#00b8a9', '#ff9f0a', '#bf5af2', '#30d158'];
-    cities.forEach((city, i) => {
-      const isSelected = city.id === selectedCityId;
-      const vibeColor = isSelected ? '#ff2d78' : markerColors[i % markerColors.length];
-      
-      const el = document.createElement('div');
-      el.className = 'cyber-marker';
-      el.innerHTML = `
-        <div class="marker-ring ${isSelected ? 'selected' : ''}" style="--vibe-color: ${vibeColor}">
-          <div class="marker-core"></div>
-          <div class="marker-pulse"></div>
-        </div>
-      `;
-      
-      el.onclick = () => onSelectCity(city.id);
-
-      const marker = new mapboxgl.Marker({ element: el })
-        .setLngLat([city.coordinates[1], city.coordinates[0]])
-        .addTo(map.current!);
-      
-      markers.current.push(marker);
+  useEffect(() => {
+    if (!map) return;
+    const markers: mapboxgl.Marker[] = [];
+    const add = (point: Landmark, active: boolean, temp: number | null | undefined, click: () => void) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('role', 'button');
+      button.className = 'vm-pin';
+      button.setAttribute('aria-pressed', String(active));
+      button.setAttribute('aria-label', point.name + ' · ' + point.category);
+      button.title = point.name + ' · ' + point.category;
+      const icon = document.createElement('span');
+      icon.className = 'vm-tile';
+      icon.style.background = colors[point.category];
+      const image = document.createElement('img');
+      image.src = point.category === 'General' ? '/vibes/map.svg' : `/vibes/${point.category}.svg`;
+      image.alt = '';
+      icon.append(image);
+      const label = document.createElement('span');
+      label.className = 'vm-pin-label';
+      label.textContent = point.name + (temp == null ? '' : ` · ${Math.round(temp)}°`);
+      button.append(icon, label);
+      button.onclick = e => {
+        e.stopPropagation();
+        request.current?.abort();
+        setFinding(false);
+        setError('');
+        click();
+      };
+      markers.push(new mapboxgl.Marker({element:button}).setLngLat(lngLat(point.coordinates)).addTo(map));
+    };
+    const main = {name:city.name, coordinates:city.coordinates, category};
+    const selectCity = () => callbacks.current.onSelectCity(city.id);
+    if (selected) add(selected, true, temperature, () => callbacks.current.onInspect(selected));
+    else add(main, true, temperature, selectCity);
+    points.forEach((point, i) => {
+      if (point !== selected) add(point, false, readings?.[i], () => callbacks.current.onInspect(point));
+    });
+    if (selected) add(main, false, null, selectCity);
+    cities.filter(c => c.id !== city.id).forEach(c => {
+      add({ ...c, category:'General' }, false, null, () => callbacks.current.onSelectCity(c.id));
     });
 
-    // Add marker styles
-    const styleId = 'cyber-marker-styles';
-    if (!document.getElementById(styleId)) {
-      const style = document.createElement('style');
-      style.id = styleId;
-      style.textContent = `
-        .cyber-marker {
-          cursor: pointer;
-        }
-        .marker-ring {
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
-          border: 2.5px solid #fff; box-shadow: 0 4px 14px rgba(0,0,0,.5);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: rgba(5, 11, 29, 0.75);
-          transition: all 0.3s ease;
-          position: relative;
-        }
-        .marker-ring.selected {
-          width: 32px;
-          height: 32px;
-          box-shadow: 0 1px 6px rgba(0,0,0,.5);
-        }
-        .marker-core {
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          background: var(--vibe-color);
-          width: 14px; height: 14px;
-        }
-        .marker-ring.selected .marker-core {
-          width: 12px;
-          height: 12px;
-        }
-        .marker-pulse {
-          position: absolute;
-          inset: -4px;
-          border-radius: 50%;
-          border: 1px solid var(--vibe-color);
-          opacity: 0;
-        }
-        .marker-ring.selected .marker-pulse { display:none; }
-        @keyframes marker-pulse {
-          0% { transform: scale(1); opacity: 0.6; }
-          100% { transform: scale(1.8); opacity: 0; }
-        }
-        
-        /* Search pulse marker styles */
-        .search-pulse-marker {
-          pointer-events: none;
-        }
-        .pulse-ring {
-          width: 60px;
-          height: 60px;
-          border-radius: 50%;
-          border: 2px solid #ff2d78;
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          animation: search-pulse 3s ease-out;
-        }
-        .pulse-core {
-          width: 16px;
-          height: 16px;
-          border-radius: 50%;
-          background: #ff2d78;
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          box-shadow: 0 1px 6px rgba(0,0,0,.5);
-        }
-        @keyframes search-pulse {
-          0% { 
-            transform: translate(-50%, -50%) scale(0.3); 
-            opacity: 1; 
-          }
-          50% {
-            transform: translate(-50%, -50%) scale(1);
-            opacity: 0.8;
-          }
-          100% { 
-            transform: translate(-50%, -50%) scale(2); 
-            opacity: 0; 
-          }
-        }
-      `;
-      document.head.appendChild(style);
-    }
-  }, [cities, selectedCityId, onSelectCity]);
+    // Keep the selected place first when pins collide at low zoom.
+    const arrange = () => {
+      const placed: {x:number; y:number; width:number}[] = [];
+      for (const marker of markers) {
+        const {x, y} = map.project(marker.getLngLat());
+        const node = marker.getElement();
+        const width = node.lastElementChild?.clientWidth || 44;
+        const collision = placed.some(p => Math.abs(p.y-y) < 49 && Math.abs(p.x-x) < 48)
+          || (placed.length > 0 && y > placed[0].y && y - placed[0].y < 74 && Math.abs(x - placed[0].x) < placed[0].width/2 + 21);
+        node.hidden = collision;
+        if (collision) continue;
+        node.classList.toggle('icon-only', placed.some(p => Math.abs(p.y-y) < 76 && Math.abs(p.x-x) < (width+p.width)/2+5));
+        placed.push({x,y,width});
+      }
+    };
+    arrange();
+    map.on('moveend', arrange);
+    return () => {
+      map.off('moveend', arrange);
+      markers.forEach(marker => marker.remove());
+    };
+  }, [map, cities, city, selected, category, temperature, points, readings]);
 
-  // A score update must not recenter a map the user has panned.
-  const center = cities.find(c => c.id === selectedCityId)?.coordinates;
-  useEffect(() => {
-    reverseRequest.current?.abort();
-    setIsReverseGeocoding(false);
-    if (center && map.current) {
-      map.current.flyTo({
-        center: [center[1], center[0]],
-        zoom: 8,
-        duration: 2000,
-      });
-    }
-  }, [center, selectedCityId]);
-
-  if (mapError || !mapboxToken) {
-    return (
-      <div className="relative w-full h-full rounded-xl overflow-hidden border border-cyber-border bg-cyber-dark flex items-center justify-center">
-        <div className="text-center p-8">
-          <AlertTriangle className="w-12 h-12 text-neon-orange mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-foreground mb-2">{mapError || "Map unavailable"}</h3>
-          <p className="text-cyber-text text-sm max-w-md">
-            {mapboxToken ? 'Try reloading the page or using a browser that supports WebGL.' : 'Map access is not configured. You can still browse saved places.'}
-          </p>
-        </div>
-        {/* Fallback grid visualization */}
-        <div className="absolute inset-0 cyber-grid opacity-20" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative w-full h-full overflow-hidden bg-[#071126]">
-      {/* Map Container */}
-      <div ref={mapContainer} className="w-full h-full" />
-      
-
-      {/* Layers toggle, aligned in the same column as the zoom controls */}
-      <button aria-label={satellite ? 'Show map' : 'Show satellite'} aria-pressed={satellite}
-        onClick={() => {
-          const next = !satellite;
-          setSatellite(next);
-          map.current?.setStyle(next
-            ? 'mapbox://styles/mapbox/satellite-streets-v12'
-            : 'mapbox://styles/mapbox/navigation-night-v1');
-        }}
-        className="press absolute z-10 right-3 top-[202px] md:top-[140px] lg:right-auto lg:left-4 lg:top-[194px] w-[38px] h-[38px] rounded-[14px] glass flex items-center justify-center text-white">
-        <Layers size={18} />
-      </button>
-
-      {/* Updating pill, aligned under the control column */}
-      <AnimatePresence>
-        {isUpdating && (
-          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-            className="absolute z-10 right-3 top-[248px] md:top-[186px] lg:right-auto lg:left-4 lg:top-[240px] pointer-events-none">
-            <div className="h-9 px-3.5 rounded-full glass flex items-center gap-2 text-[12px] leading-none font-semibold text-white/90">
-              <Loader2 size={14} className="animate-spin text-[#64d2ff]" />Updating
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {isReverseGeocoding && (
-        <div className="absolute z-20 right-3 top-[248px] md:top-[186px] lg:right-auto lg:left-4 lg:top-[240px] h-9 px-3.5 rounded-full glass flex items-center text-[12px] leading-none font-semibold text-white/90 pointer-events-none">Finding place</div>
-      )}
-    </div>
-  );
-};
-
-export default CyberMap;
+  return <>
+    <div ref={container} className="vm-canvas" />
+    {map && <div className="vm-controls">
+      <button className="vm-tile" aria-label={aerial ? 'Show map' : 'Show satellite'} aria-pressed={aerial}
+        onClick={() => { map.setStyle(aerial ? streets : satellite); setAerial(!aerial); }}><Layers size={18}/></button>
+      <button className="vm-tile" aria-label="Reset bearing" onClick={() => map.resetNorthPitch()}><Compass size={18}/></button>
+      <button className="vm-tile mapboxgl-ctrl-zoom-in" aria-label="Zoom in" onClick={() => map.zoomIn()}><Plus size={20}/></button>
+      <button className="vm-tile" aria-label="Zoom out" onClick={() => map.zoomOut()}><Minus size={20}/></button>
+    </div>}
+    {(finding || error || !mapboxToken) && <div role="status" className="vm-map-status">
+      {finding ? <Loader2 className="animate-spin" size={16}/> : error || 'Map access is not configured.'}
+      {error && map && <button onClick={() => setError('')}>Dismiss</button>}
+    </div>}
+  </>;
+}
