@@ -240,7 +240,7 @@ const Dashboard: React.FC = () => {
 
   const brand = (compact = false) => (
     <button onClick={() => goNav('map')} className="press flex items-center gap-2.5 shrink-0 min-w-0 text-left" aria-label="VibeMaps home">
-      <img src="/logo.svg" alt="" className={`${compact ? 'w-9 h-9 rounded-[11px]' : 'w-11 h-11 rounded-[13px]'} shrink-0 shadow-[0_8px_20px_rgba(255,45,120,.35)]`} />
+      <img src="/logo.png" alt="" className={`${compact ? "w-11 h-11" : "w-12 h-12"} shrink-0 object-contain`} />
       <span className="min-w-0 leading-tight">
         <span className={`block font-bold tracking-tight ${compact ? 'text-[18px] leading-6' : 'text-[20px] leading-6'}`}>VibeMaps</span>
         <span className="flex items-center gap-1 text-[12px] leading-4 text-white/55 truncate">

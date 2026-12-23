@@ -11,7 +11,7 @@ const LoadingScreen = ({ onLoadingComplete }: { onLoadingComplete: () => void })
     <motion.div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#050b1d]"
       exit={{ opacity: 0 }} transition={{ duration: .25 }}>
       <div className="flex flex-col items-center" style={{ perspective: 800 }}>
-        <motion.img src="/logo.svg" alt="VibeMaps" className="w-24 h-24 rounded-[24px]"
+        <motion.img src="/logo.png" alt="VibeMaps" className="w-28 h-28 object-contain"
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24, rotateX: 24, scale: .9 }}
           animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
           transition={{ duration: reduce ? .2 : .7, ease: [0.22, 1, 0.36, 1] }} />
