@@ -153,7 +153,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
     // Add new markers
     cities.forEach((city) => {
       const isSelected = city.id === selectedCityId;
-      const vibeColor = city.vibeScore > 70 ? '#00FF99' : city.vibeScore > 40 ? '#FF9933' : '#FF3131';
+      const vibeColor = '#0a84ff';
       
       const el = document.createElement('div');
       el.className = 'cyber-marker';
@@ -197,7 +197,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
         .marker-ring.selected {
           width: 32px;
           height: 32px;
-          box-shadow: 0 0 20px var(--vibe-color);
+          box-shadow: 0 1px 6px rgba(0,0,0,.5);
         }
         .marker-core {
           width: 8px;
@@ -216,9 +216,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
           border: 1px solid var(--vibe-color);
           opacity: 0;
         }
-        .marker-ring.selected .marker-pulse {
-          animation: marker-pulse 2s ease-out infinite;
-        }
+        .marker-ring.selected .marker-pulse { display:none; }
         @keyframes marker-pulse {
           0% { transform: scale(1); opacity: 0.6; }
           100% { transform: scale(1.8); opacity: 0; }
@@ -232,7 +230,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
           width: 60px;
           height: 60px;
           border-radius: 50%;
-          border: 3px solid #00FF99;
+          border: 2px solid #0a84ff;
           position: absolute;
           top: 50%;
           left: 50%;
@@ -243,12 +241,12 @@ const CyberMap: React.FC<CyberMapProps> = ({
           width: 16px;
           height: 16px;
           border-radius: 50%;
-          background: #00FF99;
+          background: #0a84ff;
           position: absolute;
           top: 50%;
           left: 50%;
           transform: translate(-50%, -50%);
-          box-shadow: 0 0 20px #00FF99;
+          box-shadow: 0 1px 6px rgba(0,0,0,.5);
         }
         @keyframes search-pulse {
           0% { 
@@ -338,11 +336,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
   }
 
   return (
-    <div className={`relative w-full h-[500px] rounded-xl overflow-hidden border transition-all duration-700 shadow-2xl ${
-      isUpdating 
-        ? 'border-primary/40 glow-green' 
-        : 'border-cyber-border'
-    } bg-cyber-dark`}>
+    <div className="relative w-full h-full overflow-hidden bg-[#141416]">
       {/* Map Container */}
       <div ref={mapContainer} className="w-full h-full" />
       
@@ -356,7 +350,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
             exit={{ opacity: 0 }}
             className="absolute top-3 right-14 z-10 flex items-center justify-center pointer-events-none"
           >
-            <div className="flex items-center gap-2 glass pill !bg-[#0a1120]/85 px-3 py-2">
+            <div className="flex items-center gap-2 rounded-full bg-[#1c1c1e]/90 border hairline px-3 py-2">
               <motion.div 
                 animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.7, 0.3] }}
                 transition={{ repeat: Infinity, duration: 2 }}
@@ -372,7 +366,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
         )}
       </AnimatePresence>
 
-      {isReverseGeocoding && (<div className="absolute top-3 right-14 z-20 glass pill !bg-[#0a1120]/85 px-3 py-2 text-[12px] font-semibold text-white/85 pointer-events-none">📍 Finding place…</div>)}
+      {isReverseGeocoding && (<div className="absolute top-3 right-14 z-20 rounded-full bg-[#1c1c1e]/90 border hairline px-3 py-2 text-[12px] font-semibold text-white/85 pointer-events-none">Finding place…</div>)}
     </div>
   );
 };

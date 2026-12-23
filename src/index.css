@@ -2,23 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 @layer base{
- :root{--background:222 47% 5%;--foreground:0 0% 98%;--card:222 35% 10%;--card-foreground:0 0% 98%;--popover:222 35% 10%;--popover-foreground:0 0% 98%;--primary:211 100% 52%;--primary-foreground:0 0% 100%;--secondary:222 25% 16%;--secondary-foreground:0 0% 92%;--muted:222 25% 16%;--muted-foreground:220 12% 68%;--accent:328 100% 58%;--accent-foreground:0 0% 100%;--destructive:0 84% 60%;--destructive-foreground:0 0% 100%;--border:220 20% 24%;--input:220 20% 24%;--ring:211 100% 52%;--radius:1.5rem;--neon-green:142 76% 48%;--neon-red:0 84% 60%;--neon-blue:211 100% 56%;--neon-orange:32 100% 55%;--cyber-dark:222 40% 7%;--cyber-darker:222 47% 4%;--cyber-surface:222 30% 13%;--cyber-border:220 20% 26%;--cyber-text:220 14% 82%;--cyber-text-muted:220 12% 62%;--sidebar-background:222 40% 7%;--sidebar-foreground:0 0% 95%;--sidebar-primary:211 100% 52%;--sidebar-primary-foreground:0 0% 100%;--sidebar-accent:222 25% 16%;--sidebar-accent-foreground:0 0% 95%;--sidebar-border:220 20% 24%;--sidebar-ring:211 100% 52%}
- *{@apply border-border;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif;letter-spacing:-.01em}
+ :root{--background:240 6% 6%;--foreground:0 0% 98%;--card:240 5% 11%;--card-foreground:0 0% 98%;--popover:240 5% 12%;--popover-foreground:0 0% 98%;--primary:211 100% 52%;--primary-foreground:0 0% 100%;--secondary:240 5% 16%;--secondary-foreground:0 0% 92%;--muted:240 5% 16%;--muted-foreground:240 4% 64%;--accent:211 100% 52%;--accent-foreground:0 0% 100%;--destructive:3 100% 61%;--destructive-foreground:0 0% 100%;--border:240 5% 18%;--input:240 5% 18%;--ring:211 100% 52%;--radius:1rem;--neon-green:211 100% 52%;--neon-red:3 100% 61%;--neon-blue:211 100% 52%;--neon-orange:211 100% 52%;--cyber-dark:240 6% 6%;--cyber-darker:240 6% 4%;--cyber-surface:240 5% 11%;--cyber-border:240 5% 18%;--cyber-text:240 4% 84%;--cyber-text-muted:240 4% 64%;--sidebar-background:240 6% 6%;--sidebar-foreground:0 0% 95%;--sidebar-primary:211 100% 52%;--sidebar-primary-foreground:0 0% 100%;--sidebar-accent:240 5% 16%;--sidebar-accent-foreground:0 0% 95%;--sidebar-border:240 5% 18%;--sidebar-ring:211 100% 52%}
+ *{@apply border-border;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif}
  html{color-scheme:dark}
- body{@apply bg-background text-foreground antialiased;background:radial-gradient(900px 500px at 15% -10%,rgba(10,132,255,.28),transparent 60%),radial-gradient(800px 500px at 95% 0%,rgba(255,45,146,.18),transparent 55%),#050914;min-height:100dvh}
- ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:99px}
+ body{@apply bg-background text-foreground antialiased;background:#0f0f11;min-height:100dvh}
+ ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:99px}
 }
 @layer components{
- .glass{background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.045));backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.14)}
- .squircle{border-radius:28px}.squircle-sm{border-radius:18px}.pill{border-radius:999px}
- .solid-icon{display:flex;align-items:center;justify-content:center;color:#fff;border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.3);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
- .solid-icon:hover{transform:scale(1.07)}.solid-icon:active{transform:scale(.94)}
- .press{transition:transform .2s cubic-bezier(.34,1.56,.64,1),background .2s}.press:hover{transform:translateY(-1px)}.press:active{transform:scale(.96)}
- .custom-scrollbar::-webkit-scrollbar{width:4px}.custom-scrollbar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22)}
+ .panel{background:#171719}
+ .hairline{border-color:rgba(255,255,255,.08)}
+ .glass{background:rgba(28,28,30,.82);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:1px solid rgba(255,255,255,.09)}
+ .squircle{border-radius:20px}.squircle-sm{border-radius:14px}.pill{border-radius:999px}
+ .solid-icon{display:flex;align-items:center;justify-content:center;color:#fff;border-radius:10px}
+ .press{transition:background .15s,color .15s,opacity .15s,transform .18s cubic-bezier(.34,1.4,.64,1)}.press:active{opacity:.7;transform:scale(.97)}
+ .material{background:rgba(20,20,22,.86);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%)}
+ .inset-separator>*+*{border-top:1px solid rgba(255,255,255,.07);margin-left:20px;padding-left:0}
+ .custom-scrollbar::-webkit-scrollbar{width:4px}.custom-scrollbar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2)}
  .no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
- .mapboxgl-ctrl-group{border-radius:16px!important;overflow:hidden;background:rgba(20,28,45,.72)!important;backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.16)}
- .mapboxgl-ctrl-group button{background:transparent!important}.mapboxgl-ctrl-icon{filter:invert(1)}
- .mapboxgl-ctrl-attrib{background:rgba(5,9,20,.55)!important;color:#aeb8c8!important;border-radius:12px 0 0 0}.mapboxgl-ctrl-attrib a{color:#dbe6f5!important}
- @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}.floaty{animation:floaty 3.5s ease-in-out infinite}
- @media (prefers-reduced-motion:reduce){.floaty{animation:none}}
+ .mapboxgl-ctrl-group{border-radius:10px!important;overflow:hidden;background:rgba(28,28,30,.88)!important;backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.1);box-shadow:none!important}
+ .mapboxgl-ctrl-group button{background:transparent!important;width:36px!important;height:36px!important}.mapboxgl-ctrl-icon{filter:invert(1)}
+ .mapboxgl-ctrl-attrib{background:rgba(15,15,17,.72)!important;color:#aeaeb2!important;font-size:10px!important;padding:2px 6px!important}.mapboxgl-ctrl-attrib a{color:#d1d1d6!important}
+ .mapboxgl-ctrl-bottom-right{right:0;bottom:0}
 }
