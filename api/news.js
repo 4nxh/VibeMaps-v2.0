@@ -16,13 +16,14 @@ function sourceName(a){
   if(a.author) return String(a.author).slice(0,80);
   try{return new URL(a.url).hostname.replace(/^www\./,'');}catch{return 'Currents';}
 }
-async function fetchArticles(state,key){
-  const ck=state.toLowerCase(), hit=cache.get(ck);
-  if(hit&&Date.now()-hit.t<TTL) return hit.articles;
-  const keywords=state==='India'?'India':`${state} India`;
-  const url=`https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent(keywords)}&language=en&country=IN&page_size=10`;
-  const r=await fetch(url,{headers:{Authorization:`Bearer ${key}`},signal:AbortSignal.timeout(10000)});
-  if(!r.ok) return [];
+async function fetchArticles(state,key,latest=false){
+  const ck=(latest?'latest:':'')+state.toLowerCase(), hit=cache.get(ck);
+  if(hit&&Date.now()-hit.t<TTL) return {articles:hit.articles,upstreamStatus:200};
+  const url=latest
+    ? 'https://api.currentsapi.services/v1/latest-news?language=en&page_size=10'
+    : `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent(state)}&language=en&page_size=10`;
+  const r=await fetch(url,{headers:{Authorization:`Bearer ${key}`,'User-Agent':'VibeMaps/1.0 (+https://vibe-maps-v2-0.vercel.app)'},signal:AbortSignal.timeout(10000)});
+  if(!r.ok) return {articles:[],upstreamStatus:r.status};
   const d=await r.json();
   const list=Array.isArray(d.news)?d.news:Array.isArray(d.articles)?d.articles:[];
   const articles=list.filter(a=>a&&a.title&&a.url).slice(0,10).map(a=>({
@@ -33,18 +34,20 @@ async function fetchArticles(state,key){
     content:a.description||null,
   }));
   if(articles.length) cache.set(ck,{t:Date.now(),articles});
-  return articles;
+  return {articles,upstreamStatus:r.status};
 }
 export default async function handler(req,res){
   if(req.method!=='GET') return res.status(405).json({error:'Method not allowed'});
   const raw=String(req.query.state||'').trim().slice(0,60);
   const requestedState=STATES.has(raw.toLowerCase())?title(raw.toLowerCase()):'India';
   const key=process.env.NEWS_API_KEY;
-  res.setHeader('Cache-Control','s-maxage=3600, stale-while-revalidate=600');
-  if(!key) return res.status(200).json({status:'ok',state:requestedState,requestedState,articles:[]});
+  if(!key){res.setHeader('Cache-Control','no-store');return res.status(200).json({status:'ok',state:requestedState,requestedState,articles:[],upstreamStatus:0,diagnostic:'key_missing'});}
   try{
-    let articles=await fetchArticles(requestedState,key); let state=requestedState;
-    if(!articles.length&&requestedState!=='India'){articles=await fetchArticles('India',key);state='India';}
-    return res.status(200).json({status:'ok',state,requestedState,articles});
-  }catch{return res.status(200).json({status:'ok',state:requestedState,requestedState,articles:[]});}
+    let out=await fetchArticles(requestedState,key); let state=requestedState;
+    const upstreamStatuses=[out.upstreamStatus];
+    if(!out.articles.length&&requestedState!=='India'){out=await fetchArticles('India',key);upstreamStatuses.push(out.upstreamStatus);state='India';}
+    if(!out.articles.length){out=await fetchArticles('India',key,true);upstreamStatuses.push(out.upstreamStatus);state='India';}
+    res.setHeader('Cache-Control',out.articles.length?'s-maxage=3600, stale-while-revalidate=600':'no-store');
+    return res.status(200).json({status:'ok',state,requestedState,articles:out.articles,upstreamStatus:out.upstreamStatus,upstreamStatuses});
+  }catch(e){res.setHeader('Cache-Control','no-store');return res.status(200).json({status:'ok',state:requestedState,requestedState,articles:[],upstreamStatus:0,diagnostic:String(e&&e.name||'fetch_error')});}
 }
