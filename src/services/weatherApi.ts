@@ -55,14 +55,7 @@ export const getAQICategory = (index: number): { label: string; color: string; d
   return { label: 'Unknown', color: '#999999', description: 'AQI data not available' };
 };
 
-export const fetchWeatherData = async (
-  cityName: string,
-  apiKey: string
-): Promise<WeatherData | null> => {
-  if (!apiKey || apiKey === 'your_weather_api_key_here') {
-    console.warn('Weather API key not configured');
-    return null;
-  }
+export const fetchWeatherData = async (cityName: string): Promise<WeatherData | null> => {
 
   try {
     // Add country disambiguation for common city names to get the right location
@@ -99,7 +92,7 @@ export const fetchWeatherData = async (
     }
     
     // Fetch weather with AQI data
-    const url = `https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${encodeURIComponent(query)}&aqi=yes`;
+    const url = `/api/weather?q=${encodeURIComponent(query)}`;
     
     console.log(`Fetching weather for: ${query}`);
     

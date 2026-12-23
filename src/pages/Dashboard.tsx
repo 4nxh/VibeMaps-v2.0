@@ -65,11 +65,8 @@ const Dashboard: React.FC = () => {
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   // Embedded Mapbox token - no user input needed
-  const mapboxToken = 'pk.eyJ1IjoiNG5zaCIsImEiOiJjbWpyMHNzOGEwanliM2Rxc3d3dXQyMGZnIn0.Yauoyrn9wR4cYgqXNwn2qg';
+  const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
   // News API key from environment
-  const newsApiKey = import.meta.env.VITE_NEWS_API_KEY || '';
-  // Weather API key from environment
-  const weatherApiKey = import.meta.env.VITE_WEATHER_API_KEY || '';
   const [activeNav, setActiveNav] = useState<NavItem>('map');
   const [hasNotifications, setHasNotifications] = useState(true);
   const [geocodingResults, setGeocodingResults] = useState<GeocodingResult[]>([]);
@@ -84,7 +81,7 @@ const Dashboard: React.FC = () => {
     
     try {
       // Fetch real news from News API
-      const newsArticles = await fetchNewsForCity(cityName, newsApiKey);
+      const newsArticles = await fetchNewsForCity(cityName);
       
       // Generate mock Twitter/X and Local News items - only city-specific content
       const mockItems = generateMockFeed(cityName);
@@ -127,7 +124,7 @@ const Dashboard: React.FC = () => {
     }
     
     setIsUpdating(false);
-  }, [newsApiKey]);
+  }, []);
 
   useEffect(() => {
     // When city changes, replace entire feed
@@ -507,7 +504,7 @@ const Dashboard: React.FC = () => {
               />
               
               {/* Weather Section */}
-              <WeatherCard cityName={selectedCity.name} apiKey={weatherApiKey} />
+              <WeatherCard cityName={selectedCity.name} />
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <VibeScorecard city={selectedCity} isUpdating={isUpdating} />

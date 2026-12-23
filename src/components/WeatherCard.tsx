@@ -6,10 +6,9 @@ import { getWeatherIcon, isDayTime } from '../services/weatherIconMapper';
 
 interface WeatherCardProps {
   cityName: string;
-  apiKey: string;
 }
 
-const WeatherCard: React.FC<WeatherCardProps> = ({ cityName, apiKey }) => {
+const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +18,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName, apiKey }) => {
       setIsLoading(true);
       setError(null);
       
-      const data = await fetchWeatherData(cityName, apiKey);
+      const data = await fetchWeatherData(cityName);
       
       if (data) {
         setWeather(data);
@@ -30,10 +29,10 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName, apiKey }) => {
       setIsLoading(false);
     };
 
-    if (cityName && apiKey) {
+    if (cityName) {
       loadWeather();
     }
-  }, [cityName, apiKey]);
+  }, [cityName]);
 
   if (isLoading) {
     return (

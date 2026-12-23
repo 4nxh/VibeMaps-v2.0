@@ -64,19 +64,11 @@ const analyzeSentiment = (text: string): { sentiment: Sentiment; score: number }
   }
 };
 
-export const fetchNewsForCity = async (
-  cityName: string,
-  apiKey: string
-): Promise<FeedItem[]> => {
-  if (!apiKey || apiKey === 'your_news_api_key_here') {
-    console.warn('News API key not configured');
-    return [];
-  }
+export const fetchNewsForCity = async (cityName: string): Promise<FeedItem[]> => {
 
   try {
     // Fetch everything related to the city
-    const query = encodeURIComponent(cityName);
-    const url = `https://newsapi.org/v2/everything?q=${query}&sortBy=publishedAt&pageSize=10&apiKey=${apiKey}`;
+    const url = `/api/news?city=${encodeURIComponent(cityName)}`;
     
     const response = await fetch(url);
     
@@ -120,56 +112,4 @@ export const fetchNewsForCity = async (
   }
 };
 
-export const fetchTopHeadlines = async (
-  country: string = 'us',
-  apiKey: string
-): Promise<FeedItem[]> => {
-  if (!apiKey || apiKey === 'your_news_api_key_here') {
-    console.warn('News API key not configured');
-    return [];
-  }
 
-  try {
-    const url = `https://newsapi.org/v2/top-headlines?country=${country}&pageSize=10&apiKey=${apiKey}`;
-    
-    const response = await fetch(url);
-    
-    if (!response.ok) {
-      if (response.status === 426) {
-        console.warn('News API requires HTTPS upgrade');
-        return [];
-      }
-      throw new Error(`News API error: ${response.status}`);
-    }
-    
-    const data: NewsApiResponse = await response.json();
-    
-    if (data.status !== 'ok') {
-      console.error('News API returned error status:', data);
-      return [];
-    }
-    
-    // Convert articles to FeedItems
-    return data.articles
-      .filter(article => article.title && article.title !== '[Removed]')
-      .map(article => {
-        const combinedText = `${article.title} ${article.description || ''} ${article.content || ''}`;
-        const { sentiment, score } = analyzeSentiment(combinedText);
-        
-        return {
-          id: `news-${article.url}`,
-          source: 'News API' as const,
-          author: article.source.name,
-          content: article.title,
-          timestamp: new Date(article.publishedAt),
-          sentiment,
-          sentimentScore: score,
-          url: article.url,
-          imageUrl: article.urlToImage || undefined
-        };
-      });
-  } catch (error) {
-    console.error('Error fetching top headlines:', error);
-    return [];
-  }
-};
