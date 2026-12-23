@@ -34,6 +34,7 @@ export interface WeatherData {
     pm10: number;
     'us-epa-index': number;
     'gb-defra-index': number;
+    us_aqi?: number;
   };
 }
 
@@ -43,17 +44,6 @@ export interface WeatherApiResponse {
     air_quality?: WeatherData['air_quality'];
   };
 }
-
-// AQI US EPA Index categories
-export const getAQICategory = (index: number): { label: string; color: string; description: string } => {
-  if (index === 1) return { label: 'Good', color: '#00E400', description: 'Air quality is satisfactory' };
-  if (index === 2) return { label: 'Moderate', color: '#FFFF00', description: 'Air quality is acceptable' };
-  if (index === 3) return { label: 'Unhealthy for Sensitive', color: '#FF7E00', description: 'Sensitive groups may be affected' };
-  if (index === 4) return { label: 'Unhealthy', color: '#FF0000', description: 'Everyone may begin to experience health effects' };
-  if (index === 5) return { label: 'Very Unhealthy', color: '#8F3F97', description: 'Health alert: everyone may experience serious effects' };
-  if (index === 6) return { label: 'Hazardous', color: '#7E0023', description: 'Health warning of emergency conditions' };
-  return { label: 'Unknown', color: '#999999', description: 'AQI data not available' };
-};
 
 export const fetchWeatherData = async (cityName: string): Promise<WeatherData | null> => {
 

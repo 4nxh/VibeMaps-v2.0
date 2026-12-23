@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Cloud, Wind, Droplets, Eye, Gauge, Sun, AlertTriangle, Loader2 } from 'lucide-react';
-import { fetchWeatherData, getAQICategory, WeatherData } from '../services/weatherApi';
+import { fetchWeatherData, WeatherData } from '../services/weatherApi';
 import { getWeatherIcon, isDayTime } from '../services/weatherIconMapper';
 
 interface WeatherCardProps {
@@ -56,9 +56,14 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
     );
   }
 
-  const aqiInfo = weather.air_quality 
-    ? getAQICategory(weather.air_quality['us-epa-index']) 
-    : null;
+  const aqi = weather.air_quality?.us_aqi;
+  const aqiColor = aqi == null ? '#999999'
+    : aqi <= 50 ? '#00E400'
+    : aqi <= 100 ? '#FFFF00'
+    : aqi <= 150 ? '#FF7E00'
+    : aqi <= 200 ? '#FF0000'
+    : aqi <= 300 ? '#8F3F97'
+    : '#7E0023';
 
   // Determine if it's day or night
   const isDay = weather.current.is_day === 1;
@@ -75,7 +80,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-black uppercase tracking-widest text-foreground">
-              Weather & Air Quality
+              Weather
             </h3>
             <p className="text-[9px] font-mono text-cyber-muted mt-1">
               {weather.location.name}, {weather.location.country}
@@ -177,36 +182,11 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
           />
         </div>
 
-        {/* Air Quality Index */}
-        {aqiInfo && weather.air_quality && (
-          <div className="mt-4 p-4 rounded-lg border border-cyber-border bg-secondary/20">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={14} className="text-primary" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-foreground">
-                  Air Quality Index
-                </span>
-              </div>
-              <div 
-                className="px-2 py-1 rounded text-[9px] font-black uppercase"
-                style={{ 
-                  backgroundColor: `${aqiInfo.color}22`,
-                  color: aqiInfo.color,
-                  border: `1px solid ${aqiInfo.color}44`
-                }}
-              >
-                {aqiInfo.label}
-              </div>
-            </div>
-            
-            <p className="text-[9px] text-cyber-muted mb-3">{aqiInfo.description}</p>
-
-            {/* AQI Components */}
-            <div className="grid grid-cols-3 gap-2">
-              <AQIStat label="PM2.5" value={weather.air_quality.pm2_5.toFixed(1)} unit="μg/m³" />
-              <AQIStat label="PM10" value={weather.air_quality.pm10.toFixed(1)} unit="μg/m³" />
-              <AQIStat label="O₃" value={weather.air_quality.o3.toFixed(1)} unit="μg/m³" />
-            </div>
+        {/* AQI */}
+        {aqi != null && (
+          <div className="mt-4 flex items-center justify-between p-4 rounded-lg border border-cyber-border bg-secondary/20">
+            <span className="text-[10px] font-black uppercase tracking-widest text-foreground">AQI</span>
+            <span className="text-2xl font-black" style={{ color: aqiColor }}>{Math.round(aqi)}</span>
           </div>
         )}
       </div>
@@ -228,12 +208,5 @@ const WeatherStat: React.FC<{
   </div>
 );
 
-const AQIStat: React.FC<{ label: string; value: string; unit: string }> = ({ label, value, unit }) => (
-  <div className="flex flex-col items-center p-2 rounded bg-background/50">
-    <div className="text-[8px] text-cyber-muted uppercase font-mono mb-1">{label}</div>
-    <div className="text-xs font-bold text-primary">{value}</div>
-    <div className="text-[7px] text-cyber-muted">{unit}</div>
-  </div>
-);
 
 export default WeatherCard;
