@@ -40,7 +40,7 @@ export default async function handler(req,res){
   if(req.method!=='GET') return res.status(405).json({error:'Method not allowed'});
   const raw=String(req.query.state||'').trim().slice(0,60);
   const requestedState=STATES.has(raw.toLowerCase())?title(raw.toLowerCase()):'India';
-  const key=process.env.NEWS_API_KEY;
+  const key=String(process.env.NEWS_API_KEY||'').trim().replace(/^["']|["']$/g,'').replace(/^Bearer\s+/i,'').trim();
   if(!key){res.setHeader('Cache-Control','no-store');return res.status(200).json({status:'ok',state:requestedState,requestedState,articles:[],upstreamStatus:0,diagnostic:'key_missing'});}
   try{
     let out=await fetchArticles(requestedState,key); let state=requestedState;
