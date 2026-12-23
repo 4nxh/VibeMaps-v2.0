@@ -68,7 +68,7 @@ async function fetchCurrents(state,key){
     return {source:{id:null,name},provider:'Currents',author:name,title:String(a.title),
       description:a.description||null,url:String(a.url),
       urlToImage:a.image&&a.image!=='None'?a.image:null,
-      publishedAt:a.published||a.publishedAt||new Date().toISOString(),content:a.description||null};
+      publishedAt:(()=>{const raw=String(a.published||a.publishedAt||'');const d=new Date(raw.replace(' ','T'));return isNaN(d.getTime())?new Date().toISOString():d.toISOString();})(),content:a.description||null};
   });
   return {provider:'Currents',status:r.status,articles};
 }
@@ -120,7 +120,7 @@ export default async function handler(req,res){
   });
   const needle = requestedState.toLowerCase();
   const relevance = a => (a.title+' '+(a.description||'')).toLowerCase().includes(needle) ? 1 : 0;
-  merged.sort((a,b)=> relevance(b)-relevance(a) || Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  merged.sort((a,b)=> (Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
   const articles = merged.slice(0,20);
   const body = {status:'ok',state:requestedState,requestedState,place:requestedState,country,query,articles,
     sources,totalResults:articles.length,

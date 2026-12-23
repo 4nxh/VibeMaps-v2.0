@@ -62,8 +62,8 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
     : aqi <= 100 ? '#FFFF00'
     : aqi <= 150 ? '#FF7E00'
     : aqi <= 200 ? '#FF0000'
-    : aqi <= 300 ? '#8F3F97'
-    : '#7E0023';
+    : aqi <= 300 ? '#BF5AF2'
+    : '#FF375F';
 
   // Determine if it's day or night
   const isDay = weather.current.is_day === 1;
@@ -73,7 +73,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="squircle bg-gradient-to-br from-[#0a84ff]/25 via-white/[.06] to-[#ff9f0a]/15 border border-white/12 overflow-hidden"
+      className="squircle text-white bg-gradient-to-br from-[#123a6d] via-[#101a2e] to-[#2a1a3e] border border-white/15 overflow-hidden shadow-2xl"
     >
       {/* Header */}
       <div className="px-5 pt-5 pb-1">
@@ -82,7 +82,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
             <h3 className="text-[19px] font-bold tracking-tight">
               Weather
             </h3>
-            <p className="text-[13px] text-white/55 mt-0.5">
+            <p className="text-[13px] text-white/75 mt-0.5">
               {weather.location.name}, {weather.location.country}
               <span className={`ml-2 px-2 py-0.5 rounded text-[8px] font-bold ${isDay ? 'bg-yellow-500/20 text-yellow-400' : 'bg-blue-500/20 text-blue-400'}`}>
                 {isDay ? '☀️ DAY' : '🌙 NIGHT'}
@@ -127,7 +127,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
-                className="text-[13px] text-white/55 mt-1"
+                className="text-[13px] text-white/75 mt-1"
               >
                 Feels like {Math.round(weather.current.feelslike_c)}°C
               </motion.div>
@@ -184,7 +184,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
 
         {/* AQI */}
         {aqi != null && (
-          <div className="mt-3 flex items-center justify-between px-5 py-4 squircle-sm bg-black/25 border border-white/10">
+          <div className="mt-3 flex items-center justify-between px-5 py-4 squircle-sm bg-black/45 border border-white/15">
             <span className="text-[15px] font-bold">🍃 AQI</span>
             <span className="text-4xl font-bold tracking-tight" style={{ color: aqiColor }}>{Math.round(aqi)}</span>
           </div>
@@ -200,9 +200,9 @@ const WeatherStat: React.FC<{
   value: string;
   sublabel?: string;
 }> = ({ icon, label, value, sublabel }) => (
-  <div className="flex flex-col items-center p-3 squircle-sm bg-white/[.07] border border-white/8">
+  <div className="flex flex-col items-center p-3 squircle-sm bg-black/30 border border-white/12 text-white">
     <div className="text-[#64d2ff] mb-1">{icon}</div>
-    <div className="text-[11px] text-white/50 mb-0.5">{label}</div>
+    <div className="text-[11px] text-white/70 mb-0.5">{label}</div>
     <div className="text-[14px] font-bold">{value}</div>
     {sublabel && <div className="text-[8px] text-cyber-muted">{sublabel}</div>}
   </div>

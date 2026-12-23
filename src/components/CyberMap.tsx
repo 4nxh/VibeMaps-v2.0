@@ -346,9 +346,6 @@ const CyberMap: React.FC<CyberMapProps> = ({
       {/* Map Container */}
       <div ref={mapContainer} className="w-full h-full" />
       
-      {/* Overlay Effects */}
-      <div className="absolute inset-0 pointer-events-none border border-cyber-border/20 rounded-xl" />
-      <div className="scanline absolute inset-0 pointer-events-none" />
 
       {/* Synchronizing State */}
       <AnimatePresence>
@@ -357,60 +354,25 @@ const CyberMap: React.FC<CyberMapProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 z-10 flex items-center justify-center backdrop-blur-[2px] bg-primary/5"
+            className="absolute top-3 right-14 z-10 flex items-center justify-center pointer-events-none"
           >
-            <div className="flex flex-col items-center gap-3">
+            <div className="flex items-center gap-2 glass pill !bg-[#0a1120]/85 px-3 py-2">
               <motion.div 
                 animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.7, 0.3] }}
                 transition={{ repeat: Infinity, duration: 2 }}
-                className="w-24 h-24 rounded-full border border-primary/30 flex items-center justify-center"
+                className="w-7 h-7 rounded-full border border-primary/40 flex items-center justify-center"
               >
-                <Target size={32} className="text-primary" />
+                <Target size={15} className="text-primary" />
               </motion.div>
-              <div className="text-[10px] font-mono text-primary font-bold uppercase tracking-[0.4em]">
-                Node Uplink Synchronizing...
+              <div className="text-[12px] font-semibold text-white/85">
+                Updating…
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Top Left Status */}
-      <div className="absolute top-4 left-4 flex flex-col gap-1 z-20">
-        <div className="text-[10px] font-mono uppercase tracking-tight flex items-center gap-2 px-2 py-1 rounded backdrop-blur-md bg-background/60 border border-cyber-border text-cyber-text">
-          <Wifi size={10} className={isUpdating ? 'text-primary' : 'text-cyber-muted'} />
-          Live Telemetry: {isUpdating ? 'Ingesting Data' : 'Steady State'}
-        </div>
-        {isReverseGeocoding && (
-          <motion.div 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-[9px] font-mono uppercase tracking-tight flex items-center gap-2 px-2 py-1 rounded backdrop-blur-md bg-primary/20 border border-primary/40 text-primary"
-          >
-            <Target size={10} className="animate-spin" />
-            Analyzing Location...
-          </motion.div>
-        )}
-      </div>
-
-      {/* Bottom Right Info */}
-      <div className="absolute bottom-4 right-4 text-right z-20 px-3 py-2 rounded backdrop-blur-md bg-background/60 border border-cyber-border">
-        <div className="text-[10px] font-mono font-bold uppercase text-cyber-text">Urban Intelligence Core v3.1</div>
-        <div className="text-[9px] font-mono text-primary/60 uppercase tracking-widest mt-1">Satellite Relay: Enabled</div>
-      </div>
-
-      {/* Selected City HUD */}
-      {selectedCity && (
-        <motion.div 
-          key={selectedCity.id}
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-4 border border-primary/30 rounded-lg flex flex-col items-center gap-2 backdrop-blur-xl bg-background/40 z-20 pointer-events-none"
-        >
-          <div className="text-[10px] font-mono text-primary font-bold uppercase">{selectedCity.name} Core</div>
-          <div className="text-2xl font-black text-foreground">{Math.round(selectedCity.vibeScore)}</div>
-        </motion.div>
-      )}
+      {isReverseGeocoding && (<div className="absolute top-3 right-14 z-20 glass pill !bg-[#0a1120]/85 px-3 py-2 text-[12px] font-semibold text-white/85 pointer-events-none">📍 Finding place…</div>)}
     </div>
   );
 };

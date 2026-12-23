@@ -116,7 +116,7 @@ export const fetchNewsForState = async (stateName: string, country = ''): Promis
           source: 'News API' as const,
           author: article.source.name,
           content: article.title,
-          timestamp: new Date(article.publishedAt),
+          timestamp: (() => { const d = new Date(String(article.publishedAt||'').replace(' ','T')); return isNaN(d.getTime()) ? new Date(0) : d; })(),
           sentiment,
           sentimentScore: score,
           category: categorizeNews(combinedText),

@@ -22,6 +22,14 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
     return c;
   }, [items]);
   const visible = active === 'All' ? items : items.filter(i => (i.category || 'General') === active);
+  const timeLabel = (t: Date) => {
+    const d = new Date(t);
+    if (isNaN(d.getTime())) return '';
+    const now = new Date();
+    const sameDay = d.toDateString() === now.toDateString();
+    const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    return sameDay ? time : `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time}`;
+  };
 
   
   return (
@@ -47,7 +55,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
       <div className="flex gap-2 px-4 py-3 overflow-x-auto no-scrollbar">
         {CATS.filter(c => c === 'All' || counts[c]).map(c => (
           <button key={c} onClick={() => setActive(c)}
-            style={active===c?{background:META[c].c}:{}} className={`pill press shrink-0 px-3.5 py-2 text-[13px] font-semibold ${active===c?'text-white shadow-lg':'bg-white/10 text-white/75 hover:bg-white/15'}`}>
+            style={active===c?{background:META[c].c}:{}} className={`pill press shrink-0 min-h-11 px-3.5 py-2.5 text-[13px] font-semibold ${active===c?'text-white shadow-lg':'bg-white/10 text-white/75 hover:bg-white/15'}`}>
             {META[c].e} {c} · {counts[c] || 0}
           </button>
         ))}
@@ -135,10 +143,10 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
                   ) : (
                     <MessageSquare size={12} className="text-neon-blue" />
                   )}
-                  <span className="text-[13px] font-semibold text-white/85">{item.author}</span>
+                  <span className="text-[13px] font-semibold text-white/85 truncate">{item.author}</span>
                 </div>
                 <span className="text-[12px] text-white/45">
-                  {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {timeLabel(item.timestamp)}
                 </span>
               </div>
               
