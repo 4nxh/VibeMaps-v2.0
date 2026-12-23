@@ -8,7 +8,7 @@ const LoadingScreen = ({ onLoadingComplete }: { onLoadingComplete: () => void })
     return () => clearTimeout(t);
   }, [onLoadingComplete, reduce]);
   return (
-    <motion.div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#0f0f11]"
+    <motion.div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#050b1d]"
       exit={{ opacity: 0 }} transition={{ duration: .25 }}>
       <div className="flex flex-col items-center" style={{ perspective: 800 }}>
         <motion.img src="/logo.svg" alt="VibeMaps" className="w-24 h-24 rounded-[24px]"
@@ -18,7 +18,7 @@ const LoadingScreen = ({ onLoadingComplete }: { onLoadingComplete: () => void })
         <h1 className="mt-5 text-[28px] font-semibold tracking-tight">VibeMaps</h1>
         <p className="mt-1 text-sm text-white/50">Map, news and weather</p>
         <div className="mt-6 h-1 w-36 overflow-hidden rounded-full bg-white/10">
-          <motion.div className="h-full rounded-full bg-[#0a84ff]" initial={{ width: '10%' }} animate={{ width: '100%' }}
+          <motion.div className="h-full rounded-full" style={{ background: 'linear-gradient(90deg,#0a84ff,#00b8a9,#ff2d78)' }} initial={{ width: '10%' }} animate={{ width: '100%' }}
             transition={{ duration: reduce ? .25 : .9, ease: 'easeInOut' }} />
         </div>
       </div>

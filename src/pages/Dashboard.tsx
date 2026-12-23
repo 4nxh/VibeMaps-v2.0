@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, X, Loader2, Map as MapIcon, MapPin, Bell, Settings } from 'lucide-react';
+import { Search, X, Loader2, Map as MapIcon, MapPin, Bell, Settings, ChevronDown } from 'lucide-react';
 import CyberMap from '../components/CyberMap';
-import FeedPanel from '../components/FeedPanel';
+import FeedPanel, { VibeChips, vibeCounts, VibeFilter } from '../components/FeedPanel';
 import GlobalRanking from '../components/GlobalRanking';
 import WeatherCard from '../components/WeatherCard';
 import { getInitialCityVibes, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
@@ -61,7 +61,8 @@ const Dashboard: React.FC = () => {
   const [geocodingResults, setGeocodingResults] = useState<GeocodingResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
-  const searchRef = useRef<HTMLDivElement>(null);
+  const searchRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [activeVibe, setActiveVibe] = useState<VibeFilter>('All');
 
   const selectedCity = cities.find(c => c.id === selectedCityId) || cities[0];
   const [newsState, setNewsState] = useState<string>(() =>
@@ -120,7 +121,7 @@ const Dashboard: React.FC = () => {
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+      if (!searchRefs.current.some(el => el && el.contains(event.target as Node))) {
         setIsSearchFocused(false);
       }
     };
@@ -267,121 +268,210 @@ const Dashboard: React.FC = () => {
     localStorage.setItem('vibemaps-selected-city', selectedCityId);
   }, [selectedCityId]);
 
-  const NAV: { id: NavItem; label: string; Icon: typeof MapIcon }[] = [
-    { id: 'map', label: 'Map', Icon: MapIcon },
-    { id: 'rankings', label: 'Places', Icon: MapPin },
-    { id: 'notifications', label: 'Notifications', Icon: Bell },
-    { id: 'settings', label: 'Settings', Icon: Settings },
+  const NAV: { id: NavItem; label: string; Icon: typeof MapIcon; color: string }[] = [
+    { id: 'map', label: 'Map', Icon: MapIcon, color: '#0a84ff' },
+    { id: 'rankings', label: 'Places', Icon: MapPin, color: '#30d158' },
+    { id: 'notifications', label: 'Notifications', Icon: Bell, color: '#ff9f0a' },
+    { id: 'settings', label: 'Settings', Icon: Settings, color: '#5e8bff' },
   ];
   const goNav = (nav: NavItem) => { setActiveNav(nav); if (nav === 'notifications') setHasNotifications(false); };
+  const counts = vibeCounts(feed);
 
-  const searchBox = (
-    <div ref={searchRef} className="relative flex-1 min-w-0 lg:max-w-[420px] lg:ml-auto">
-      <div className={`flex items-center gap-2 rounded-full bg-white/[.07] pl-3.5 pr-1.5 h-10 ${isSearchFocused ? 'ring-2 ring-[#0a84ff]' : ''}`}>
-        {isSearching ? <Loader2 size={16} className="shrink-0 animate-spin text-[#0a84ff]" /> : <Search size={16} className="shrink-0 text-white/45" />}
-        <input type="text" placeholder="Search places" aria-label="Search places"
-          className="bg-transparent flex-1 min-w-0 text-[15px] focus:outline-none placeholder:text-white/40"
+  const searchBox = (slot: number) => (
+    <div ref={el => { searchRefs.current[slot] = el; }} className="relative flex-1 min-w-0">
+      <div className={`flex items-center gap-2.5 h-11 rounded-full glass pl-4 pr-1.5 ${isSearchFocused ? 'ring-2 ring-[#0a84ff]' : ''}`}>
+        {isSearching
+          ? <Loader2 size={17} className="shrink-0 animate-spin text-[#64d2ff]" />
+          : <Search size={17} className="shrink-0 text-white/60" />}
+        <input type="text" placeholder="Search vibes, places..." aria-label="Search places"
+          className="bg-transparent flex-1 min-w-0 h-full text-[15px] leading-none focus:outline-none placeholder:text-white/45"
           value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onFocus={() => setIsSearchFocused(true)}
           onKeyDown={e => { if (e.key === 'Escape') { setSearchQuery(''); setIsSearchFocused(false); } }} />
-        {searchQuery && <button aria-label="Clear search" onClick={() => setSearchQuery('')} className="press shrink-0 w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><X size={14} /></button>}
+        {searchQuery && (
+          <button aria-label="Clear search" onClick={() => setSearchQuery('')}
+            className="press shrink-0 w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><X size={14} /></button>
+        )}
       </div>
       <AnimatePresence>{isSearchFocused && (searchQuery || cities.length > 0) && (
         <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: .15 }}
-          className="absolute top-full left-0 right-0 mt-2 z-[100] overflow-hidden rounded-2xl panel border hairline shadow-2xl">
+          className="absolute top-full left-0 right-0 mt-2 z-[100] overflow-hidden rounded-[20px] glass shadow-2xl">
           <div className="max-h-[60dvh] overflow-y-auto custom-scrollbar py-1.5">
             {filteredCities.length > 0 && <>
-              <p className="px-4 pt-2 pb-1 text-[12px] font-semibold text-white/45">Saved places</p>
+              <p className="px-4 pt-2 pb-1 text-[12px] font-semibold text-white/50">Saved places</p>
               {filteredCities.map(city => (
-                <button key={city.id} onClick={() => handleSelectCity(city.id)} className="press w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-white/[.05]">
-                  <MapPin size={16} className="text-white/40 shrink-0" />
-                  <span className="flex-1 min-w-0"><span className="block text-[15px] font-medium truncate">{city.name}</span>
-                  <span className="block text-[12px] text-white/45 truncate">{city.state || ''}</span></span>
+                <button key={city.id} onClick={() => handleSelectCity(city.id)} className="press w-full h-14 px-4 text-left flex items-center gap-3 hover:bg-white/[.06]">
+                  <span className="solid-icon w-9 h-9 !rounded-[11px]" style={{ background: '#30d158' }}><MapPin size={17} /></span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] leading-5 font-semibold truncate">{city.name}</span>
+                    <span className="block text-[12px] leading-4 text-white/50 truncate">{city.state || ''}</span>
+                  </span>
                 </button>))}
             </>}
             {geocodingResults.length > 0 && <>
-              <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-white/45">Results</p>
+              <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-white/50">Results</p>
               {geocodingResults.map(location => (
-                <button key={location.id} onClick={() => handleLocationSelect(location)} className="press w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-white/[.05]">
-                  <MapPin size={16} className="text-white/40 shrink-0" />
-                  <span className="flex-1 min-w-0"><span className="block text-[15px] font-medium truncate">{location.text}</span>
-                  <span className="block text-[12px] text-white/45 truncate">{location.place_name}</span></span>
+                <button key={location.id} onClick={() => handleLocationSelect(location)} className="press w-full h-14 px-4 text-left flex items-center gap-3 hover:bg-white/[.06]">
+                  <span className="solid-icon w-9 h-9 !rounded-[11px]" style={{ background: '#0a84ff' }}><MapPin size={17} /></span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] leading-5 font-semibold truncate">{location.text}</span>
+                    <span className="block text-[12px] leading-4 text-white/50 truncate">{location.place_name}</span>
+                  </span>
                 </button>))}
             </>}
             {searchQuery && !isSearching && filteredCities.length === 0 && geocodingResults.length === 0 && (
-              <p className="px-4 py-6 text-center text-sm text-white/50">No locations found</p>)}
+              <p className="px-4 py-6 text-center text-sm text-white/55">No locations found</p>)}
           </div>
         </motion.div>)}
       </AnimatePresence>
     </div>
   );
 
+  const brand = (compact = false) => (
+    <button onClick={() => goNav('map')} className="press flex items-center gap-2.5 shrink-0 min-w-0 text-left" aria-label="VibeMaps home">
+      <img src="/logo.svg" alt="" className={`${compact ? 'w-9 h-9 rounded-[11px]' : 'w-11 h-11 rounded-[13px]'} shrink-0 shadow-[0_8px_20px_rgba(255,45,120,.35)]`} />
+      <span className="min-w-0 leading-tight">
+        <span className={`block font-bold tracking-tight ${compact ? 'text-[18px] leading-6' : 'text-[20px] leading-6'}`}>VibeMaps</span>
+        <span className="flex items-center gap-1 text-[12px] leading-4 text-white/55 truncate">
+          <MapPin size={12} className="shrink-0 text-[#64d2ff]" />
+          <span className="truncate">{selectedCity.name} · {newsState}</span>
+          <ChevronDown size={12} className="shrink-0" />
+        </span>
+      </span>
+    </button>
+  );
+
+  const iconButton = (nav: NavItem, label: string, Icon: typeof Bell, color: string) => (
+    <button key={nav} onClick={() => goNav(nav)} aria-label={label} aria-current={activeNav === nav ? 'page' : undefined}
+      className="press relative shrink-0 w-10 h-10 rounded-full glass flex items-center justify-center">
+      <Icon size={18} style={{ color: activeNav === nav ? color : undefined }} className={activeNav === nav ? '' : 'text-white/80'} />
+      {nav === 'notifications' && hasNotifications && <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#ff453a] border-2 border-[#0a1730]" />}
+    </button>
+  );
+
+  /* Desktop left icon rail */
+  const rail = (
+    <nav className="hidden lg:flex flex-col items-center gap-1.5 py-4 px-2 border-r hairline material z-20" aria-label="Main">
+      {NAV.map(({ id, label, Icon, color }) => (
+        <button key={id} onClick={() => goNav(id)} aria-current={activeNav === id ? 'page' : undefined}
+          className="press relative w-14 h-16 rounded-[18px] flex flex-col items-center justify-center gap-1.5">
+          <span className="solid-icon w-10 h-10 !rounded-[13px]"
+            style={{ background: activeNav === id ? color : 'rgba(148,184,255,.14)', boxShadow: activeNav === id ? `0 8px 20px ${color}55` : undefined }}>
+            <Icon size={20} strokeWidth={2.1} />
+          </span>
+          <span className={`text-[10px] leading-3 font-semibold ${activeNav === id ? 'text-white' : 'text-white/50'}`}>{label}</span>
+          {id === 'notifications' && hasNotifications && <span className="absolute top-1.5 right-2 w-2.5 h-2.5 rounded-full bg-[#ff453a] border-2 border-[#071126]" />}
+        </button>
+      ))}
+    </nav>
+  );
+
+  const mapSection = (extra = '') => (
+    <section className={`relative min-w-0 [&>div]:!h-full ${extra}`}>
+      <CyberMap cities={cities} selectedCityId={selectedCityId} onSelectCity={handleSelectCity}
+        isUpdating={isUpdating} mapboxToken={mapboxToken} onMapClick={handleMapClick} />
+      {/* Phone: search floats over the map, like the mock */}
+      <div className="md:hidden absolute top-3 inset-x-3 z-50 flex">{searchBox(1)}</div>
+      {/* Desktop: vibe chips over the map top */}
+      <div className="hidden lg:block absolute top-4 left-4 right-4 z-40">
+        <VibeChips counts={counts} active={activeVibe} onChange={setActiveVibe} className="pb-1" />
+      </div>
+    </section>
+  );
+
   const mapView = (
-    <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
-      <section className="relative shrink-0 h-[42dvh] lg:h-auto lg:min-h-0 [&>div]:!h-full [&>div]:!rounded-none [&>div]:!border-0">
-        <CyberMap cities={cities} selectedCityId={selectedCityId} onSelectCity={handleSelectCity}
-          isUpdating={isUpdating} mapboxToken={mapboxToken} onMapClick={handleMapClick} />
-      </section>
-      <aside className="panel relative z-10 flex-1 min-h-0 overflow-y-auto custom-scrollbar rounded-t-[20px] -mt-4 lg:mt-0 lg:rounded-none lg:border-l hairline pb-[calc(76px+env(safe-area-inset-bottom))] lg:pb-0">
-        <div className="lg:hidden pt-2 pb-1"><div className="w-9 h-1 rounded-full bg-white/25 mx-auto" /></div>
-        <WeatherCard cityName={selectedCity.name} />
-        <FeedPanel items={feed} cityName={selectedCity.name} stateName={newsState} isLoading={isUpdating} />
+    <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[72px_minmax(0,1fr)_400px]">
+      {rail}
+      {mapSection('shrink-0 h-[46dvh] md:h-[44dvh] lg:h-auto lg:min-h-0')}
+      <aside className="panel relative z-20 flex-1 min-h-0 overflow-y-auto custom-scrollbar rounded-t-[28px] -mt-5 lg:mt-0 lg:rounded-none lg:border-l hairline shadow-[0_-16px_40px_rgba(0,0,0,.45)] lg:shadow-none pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-6 lg:pb-4">
+        <div className="lg:hidden pt-2.5 pb-1"><div className="w-10 h-[5px] rounded-full bg-white/30 mx-auto" /></div>
+        {/* Sheet brand row on phone and tablet */}
+        <div className="lg:hidden flex items-center gap-3 px-4 pt-2">
+          {brand()}
+          <span className="ml-auto flex items-center gap-2">
+            {iconButton('notifications', 'Notifications', Bell, '#ff9f0a')}
+            {iconButton('settings', 'Settings', Settings, '#5e8bff')}
+          </span>
+        </div>
+        <div className="md:grid md:grid-cols-[minmax(340px,420px)_minmax(0,1fr)] md:items-start lg:block">
+          <WeatherCard cityName={selectedCity.name} />
+          <FeedPanel items={feed} cityName={selectedCity.name} stateName={newsState} isLoading={isUpdating}
+            active={activeVibe} onActiveChange={setActiveVibe} />
+        </div>
       </aside>
     </div>
   );
 
   return (
-    <div className="h-[100dvh] flex flex-col overflow-hidden bg-[#0f0f11] text-foreground">
-      <header className="shrink-0 border-b hairline material z-[60]">
-        <div className="flex items-center gap-3 px-4 lg:px-5 h-14">
-          <button onClick={() => goNav('map')} className="press flex items-center gap-2.5 shrink-0 min-w-0">
-            <img src="/logo.svg" alt="" className="w-8 h-8 rounded-[9px]" />
-            <span className="hidden min-[430px]:block text-left leading-tight">
-              <span className="block text-[17px] font-semibold tracking-tight">VibeMaps</span>
-              <span className="hidden lg:block text-[12px] text-white/45 truncate max-w-[220px]">{selectedCity.name} · {newsState}</span>
-            </span>
-          </button>
-          {searchBox}
-          <nav className="hidden lg:flex items-center gap-0.5 shrink-0 rounded-full bg-white/[.06] p-1" aria-label="Main">
-            {NAV.map(({ id, label, Icon }) => (
-              <button key={id} onClick={() => goNav(id)} aria-current={activeNav === id ? 'page' : undefined}
-                className={`press relative flex items-center gap-1.5 h-9 px-3 rounded-full text-[13px] font-medium ${activeNav === id ? 'bg-white/[.14] text-white shadow-sm' : 'text-white/55 hover:text-white'}`}>
-                <Icon size={16} className={activeNav === id ? 'text-[#0a84ff]' : ''} />{label}
-                {id === 'notifications' && hasNotifications && <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#ff453a]" />}
-              </button>
-            ))}
-          </nav>
+    <div className="h-[100dvh] flex flex-col overflow-hidden bg-[#050b1d] text-foreground">
+      {/* Top bar: tablet and desktop. Phone uses search over map + sheet brand. */}
+      <header className="hidden md:block shrink-0 border-b hairline material z-[60]">
+        <div className="flex items-center gap-4 px-4 lg:px-5 h-16">
+          {brand(true)}
+          <div className="flex flex-1 justify-center min-w-0 px-2">
+            <div className="flex w-full max-w-[520px]">{searchBox(0)}</div>
+          </div>
+          <span className="hidden xl:flex shrink-0 h-11 items-center gap-2 rounded-full glass pl-3 pr-4 text-[14px] font-semibold max-w-[260px]">
+            <MapPin size={16} className="shrink-0 text-[#64d2ff]" />
+            <span className="truncate">{selectedCity.name} · {newsState}</span>
+          </span>
+          <span className="flex items-center gap-2 shrink-0">
+            {iconButton('notifications', 'Notifications', Bell, '#ff9f0a')}
+            {iconButton('settings', 'Settings', Settings, '#5e8bff')}
+          </span>
         </div>
       </header>
 
       <main className="flex-1 min-h-0 flex flex-col">
         {activeNav === 'map' ? mapView
         : activeNav === 'rankings' ? (
-          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)]">
-            <div className="flex-1 min-h-0 lg:border-r hairline pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0">
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[72px_400px_minmax(0,1fr)]">
+            {rail}
+            <div className="flex-1 min-h-0 lg:border-r hairline pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0">
               <GlobalRanking cities={cities} onCitySelect={(id) => { handleSelectCity(id); setActiveNav('map'); }} selectedCityId={selectedCityId} onRemoveCity={handleRemoveCity} />
             </div>
-            <section className="relative hidden lg:block min-h-0 [&>div]:!h-full [&>div]:!rounded-none [&>div]:!border-0">
-              <CyberMap cities={cities} selectedCityId={selectedCityId} onSelectCity={handleSelectCity} isUpdating={isUpdating} mapboxToken={mapboxToken} onMapClick={handleMapClick} />
-            </section>
+            {mapSection('relative hidden lg:block min-h-0')}
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto panel">
-            <div className="max-w-xl mx-auto px-5 py-10">
-              <h2 className="text-[28px] font-semibold tracking-tight">{activeNav === 'notifications' ? 'Notifications' : 'Settings'}</h2>
-              <p className="mt-2 text-[15px] text-white/50">{activeNav === 'notifications' ? 'No new notifications.' : 'Nothing to configure yet. Search a place to change what VibeMaps shows.'}</p>
+          <div className="flex-1 min-h-0 flex lg:grid lg:grid-cols-[72px_minmax(0,1fr)]">
+            {rail}
+            <div className="flex-1 overflow-y-auto panel">
+              <div className="max-w-xl mx-auto px-4 py-8 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-8">
+                <div className="flex items-center gap-3">
+                  <span className="solid-icon w-12 h-12 !rounded-[15px]"
+                    style={{ background: activeNav === 'notifications' ? '#ff9f0a' : '#5e8bff' }}>
+                    {activeNav === 'notifications' ? <Bell size={22} /> : <Settings size={22} />}
+                  </span>
+                  <h2 className="text-[28px] leading-8 font-bold tracking-tight">{activeNav === 'notifications' ? 'Notifications' : 'Settings'}</h2>
+                </div>
+                <div className="mt-5 rounded-[22px] glass p-5">
+                  <p className="text-[15px] leading-6 text-white/65">
+                    {activeNav === 'notifications'
+                      ? 'No new notifications. News and weather for your place stay on the map tab.'
+                      : 'Nothing to configure yet. Search a place to change what VibeMaps shows.'}
+                  </p>
+                  <button onClick={() => goNav('map')}
+                    className="press mt-4 h-11 px-5 rounded-full bg-[#0a84ff] text-white text-[15px] font-semibold inline-flex items-center gap-2 shadow-[0_10px_24px_rgba(10,132,255,.4)]">
+                    <MapIcon size={17} />Back to map
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}
       </main>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-[90] material border-t hairline pb-[env(safe-area-inset-bottom)]" aria-label="Main">
-        <div className="grid grid-cols-4">
-          {NAV.map(({ id, label, Icon }) => (
+      {/* Phone tab bar: 4 equal columns, labels always visible */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-[90] material border-t hairline pb-[env(safe-area-inset-bottom)]" aria-label="Main">
+        <div className="grid grid-cols-4 px-2 pt-1.5 pb-1">
+          {NAV.map(({ id, label, Icon, color }) => (
             <button key={id} onClick={() => goNav(id)} aria-current={activeNav === id ? 'page' : undefined}
-              className={`press relative flex flex-col items-center justify-center gap-0.5 h-16 text-[10px] font-medium ${activeNav === id ? 'text-[#0a84ff]' : 'text-white/50'}`}>
-              <Icon size={22} strokeWidth={activeNav === id ? 2.2 : 1.8} />
-              {label}
-              {id === 'notifications' && hasNotifications && <span className="absolute top-2.5 right-[calc(50%-16px)] w-2 h-2 rounded-full bg-[#ff453a]" />}
+              className="press relative h-16 flex flex-col items-center justify-center gap-1">
+              <span className="solid-icon w-11 h-8 !rounded-[11px]"
+                style={{ background: activeNav === id ? color : 'transparent', boxShadow: activeNav === id ? `0 8px 18px ${color}55` : undefined }}>
+                <Icon size={20} strokeWidth={2.1} className={activeNav === id ? 'text-white' : 'text-white/55'} />
+              </span>
+              <span className={`text-[11px] leading-3 font-semibold ${activeNav === id ? 'text-white' : 'text-white/55'}`}>{label}</span>
+              {id === 'notifications' && hasNotifications && <span className="absolute top-1 right-[calc(50%-20px)] w-2.5 h-2.5 rounded-full bg-[#ff453a] border-2 border-[#071126]" />}
             </button>
           ))}
         </div>

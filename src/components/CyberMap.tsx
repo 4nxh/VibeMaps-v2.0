@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { CityVibe } from '../types/vibe';
-import { Wifi, Target, AlertTriangle } from 'lucide-react';
+import { Layers, Loader2, AlertTriangle } from 'lucide-react';
 
 interface CyberMapProps {
   cities: CityVibe[];
@@ -27,6 +27,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
   const markers = useRef<mapboxgl.Marker[]>([]);
   const [mapError, setMapError] = useState<string | null>(null);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+  const [satellite, setSatellite] = useState(false);
 
   useEffect(() => {
     if (!mapContainer.current || map.current) return;
@@ -41,7 +42,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
       
       map.current = new mapboxgl.Map({
         container: mapContainer.current,
-        style: 'mapbox://styles/mapbox/dark-v11',
+        style: 'mapbox://styles/mapbox/navigation-night-v1',
         center: [0, 20],
         zoom: 1.5,
         pitch: 30,
@@ -57,8 +58,8 @@ const CyberMap: React.FC<CyberMapProps> = ({
 
       map.current.on('style.load', () => {
         map.current?.setFog({
-          color: 'rgb(10, 10, 14)',
-          'high-color': 'rgb(20, 20, 30)',
+          color: 'rgb(5, 11, 29)',
+          'high-color': 'rgb(10, 28, 64)',
           'horizon-blend': 0.2,
         });
       });
@@ -151,9 +152,10 @@ const CyberMap: React.FC<CyberMapProps> = ({
     markers.current = [];
 
     // Add new markers
-    cities.forEach((city) => {
+    const markerColors = ['#0a84ff', '#00b8a9', '#ff9f0a', '#bf5af2', '#30d158'];
+    cities.forEach((city, i) => {
       const isSelected = city.id === selectedCityId;
-      const vibeColor = '#0a84ff';
+      const vibeColor = isSelected ? '#ff2d78' : markerColors[i % markerColors.length];
       
       const el = document.createElement('div');
       el.className = 'cyber-marker';
@@ -186,11 +188,11 @@ const CyberMap: React.FC<CyberMapProps> = ({
           width: 24px;
           height: 24px;
           border-radius: 50%;
-          border: 2px solid var(--vibe-color);
+          border: 2.5px solid #fff; box-shadow: 0 4px 14px rgba(0,0,0,.5);
           display: flex;
           align-items: center;
           justify-content: center;
-          background: rgba(0, 0, 0, 0.6);
+          background: rgba(5, 11, 29, 0.75);
           transition: all 0.3s ease;
           position: relative;
         }
@@ -204,6 +206,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
           height: 8px;
           border-radius: 50%;
           background: var(--vibe-color);
+          width: 14px; height: 14px;
         }
         .marker-ring.selected .marker-core {
           width: 12px;
@@ -230,7 +233,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
           width: 60px;
           height: 60px;
           border-radius: 50%;
-          border: 2px solid #0a84ff;
+          border: 2px solid #ff2d78;
           position: absolute;
           top: 50%;
           left: 50%;
@@ -241,7 +244,7 @@ const CyberMap: React.FC<CyberMapProps> = ({
           width: 16px;
           height: 16px;
           border-radius: 50%;
-          background: #0a84ff;
+          background: #ff2d78;
           position: absolute;
           top: 50%;
           left: 50%;
@@ -336,37 +339,39 @@ const CyberMap: React.FC<CyberMapProps> = ({
   }
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#141416]">
+    <div className="relative w-full h-full overflow-hidden bg-[#071126]">
       {/* Map Container */}
       <div ref={mapContainer} className="w-full h-full" />
       
 
-      {/* Synchronizing State */}
+      {/* Layers toggle, aligned in the same column as the zoom controls */}
+      <button aria-label={satellite ? 'Show map' : 'Show satellite'} aria-pressed={satellite}
+        onClick={() => {
+          const next = !satellite;
+          setSatellite(next);
+          map.current?.setStyle(next
+            ? 'mapbox://styles/mapbox/satellite-streets-v12'
+            : 'mapbox://styles/mapbox/navigation-night-v1');
+        }}
+        className="press absolute z-10 right-3 top-[202px] md:top-[140px] lg:right-auto lg:left-4 lg:top-[194px] w-[38px] h-[38px] rounded-[14px] glass flex items-center justify-center text-white">
+        <Layers size={18} />
+      </button>
+
+      {/* Updating pill, aligned under the control column */}
       <AnimatePresence>
         {isUpdating && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute top-3 right-14 z-10 flex items-center justify-center pointer-events-none"
-          >
-            <div className="flex items-center gap-2 rounded-full bg-[#1c1c1e]/90 border hairline px-3 py-2">
-              <motion.div 
-                animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.7, 0.3] }}
-                transition={{ repeat: Infinity, duration: 2 }}
-                className="w-7 h-7 rounded-full border border-primary/40 flex items-center justify-center"
-              >
-                <Target size={15} className="text-primary" />
-              </motion.div>
-              <div className="text-[12px] font-semibold text-white/85">
-                Updating…
-              </div>
+          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
+            className="absolute z-10 right-3 top-[248px] md:top-[186px] lg:right-auto lg:left-4 lg:top-[240px] pointer-events-none">
+            <div className="h-9 px-3.5 rounded-full glass flex items-center gap-2 text-[12px] leading-none font-semibold text-white/90">
+              <Loader2 size={14} className="animate-spin text-[#64d2ff]" />Updating
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {isReverseGeocoding && (<div className="absolute top-3 right-14 z-20 rounded-full bg-[#1c1c1e]/90 border hairline px-3 py-2 text-[12px] font-semibold text-white/85 pointer-events-none">Finding place…</div>)}
+      {isReverseGeocoding && (
+        <div className="absolute z-20 right-3 top-[248px] md:top-[186px] lg:right-auto lg:left-4 lg:top-[240px] h-9 px-3.5 rounded-full glass flex items-center text-[12px] leading-none font-semibold text-white/90 pointer-events-none">Finding place</div>
+      )}
     </div>
   );
 };
