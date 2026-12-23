@@ -54,7 +54,7 @@ export const generateMockFeed = (city: string): FeedItem[] => {
 
     return {
       id: Math.random().toString(36).substr(2, 9),
-      source: Math.random() > 0.3 ? 'Twitter/X' : 'Local News',
+      source: 'Local News',
       author: AUTHORS[Math.floor(Math.random() * AUTHORS.length)],
       content: `${city}: ${MOCK_MESSAGES[Math.floor(Math.random() * MOCK_MESSAGES.length)]}`,
       timestamp: new Date(Date.now() - Math.random() * 3600000 * 24),

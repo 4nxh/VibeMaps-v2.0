@@ -1,8 +1,11 @@
 export type Sentiment = 'Positive' | 'Neutral' | 'Negative';
+export type NewsCategory = 'Calm' | 'Tense' | 'Business' | 'Tech' | 'Sports' | 'Culture' | 'Civic' | 'General';
 
 export interface FeedItem {
   id: string;
-  source: 'Twitter/X' | 'Local News' | 'News API';
+  source: 'Local News' | 'News API';
+  category?: NewsCategory;
+  provider?: string;
   author: string;
   content: string;
   timestamp: Date;

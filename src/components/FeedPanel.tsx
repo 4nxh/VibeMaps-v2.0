@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FeedItem } from '../types/vibe';
+import { FeedItem, NewsCategory } from '../types/vibe';
 import { MessageSquare, Globe, Newspaper, ExternalLink, Loader2 } from 'lucide-react';
 
 interface FeedPanelProps {
@@ -13,6 +13,14 @@ interface FeedPanelProps {
 const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoading = false }) => {
   // News is state level; the selected city only picks the state
   const newsPlace = stateName || cityName || 'India';
+  const CATS: ('All' | NewsCategory)[] = ['All','Calm','Tense','Business','Tech','Sports','Culture','Civic','General'];
+  const [active, setActive] = useState<'All' | NewsCategory>('All');
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { All: items.length };
+    items.forEach(i => { const k = i.category || 'General'; c[k] = (c[k] || 0) + 1; });
+    return c;
+  }, [items]);
+  const visible = active === 'All' ? items : items.filter(i => (i.category || 'General') === active);
 
   
   return (
@@ -35,6 +43,14 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
         
       </div>
       
+      <div className="flex flex-wrap gap-1.5 px-4 py-3 border-b border-cyber-border bg-secondary/30">
+        {CATS.filter(c => c === 'All' || counts[c]).map(c => (
+          <button key={c} onClick={() => setActive(c)}
+            className={`px-2 py-1 rounded-full text-[9px] font-black uppercase tracking-wider border transition-colors ${active === c ? 'bg-primary text-black border-primary' : 'border-cyber-border text-cyber-muted hover:text-primary hover:border-primary/50'}`}>
+            {c} {counts[c] || 0}
+          </button>
+        ))}
+      </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar relative">
         {/* Loading Overlay */}
         <AnimatePresence>
@@ -96,7 +112,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
           transition={{ duration: 0.3 }}
         >
           <AnimatePresence mode="popLayout">
-            {items.map((item, i) => (
+            {visible.map((item, i) => (
               <motion.div
                 key={item.id}
                 layout
@@ -148,21 +164,19 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
 
               <div className="flex justify-between items-center">
                 <div className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-tighter ${
-                  item.sentiment === 'Positive' 
-                    ? 'bg-primary/10 text-primary' 
-                    : item.sentiment === 'Negative'
-                    ? 'bg-destructive/10 text-destructive'
-                    : 'bg-cyber-border text-cyber-text'
-                }`}>
-                  {item.sentiment}
+                  item.category === 'Tense' ? 'bg-destructive/10 text-destructive'
+                  : item.category === 'Calm' ? 'bg-primary/10 text-primary'
+                  : 'bg-cyber-border text-cyber-text'}`}>
+                  {item.category || 'General'}
                 </div>
-                <div className="text-[9px] font-bold uppercase text-cyber-muted group-hover:text-primary transition-colors">
-                  Score: {item.sentimentScore.toFixed(2)}
-                </div>
+                {item.provider && <div className="text-[9px] font-bold uppercase text-cyber-muted">{item.provider}</div>}
               </div>
             </motion.div>
           ))}
           </AnimatePresence>
+          {visible.length === 0 && !isLoading && (
+            <p className="text-xs text-cyber-muted text-center py-8">No {active} stories in {newsPlace} right now.</p>
+          )}
         </motion.div>
       </div>
     </div>
