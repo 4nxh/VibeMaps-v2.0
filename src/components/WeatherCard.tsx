@@ -65,7 +65,7 @@ const WeatherCard: React.FC<{ cityName: string }> = ({ cityName }) => {
       <div className="mt-3 grid grid-cols-3 gap-2">
         {stats.map(s => (
           <div key={s.label} className="rounded-xl bg-white/[.05] px-3 py-2.5 min-w-0">
-            <div className="flex items-center gap-1.5 text-white/45">{s.icon}<span className="text-[11px] font-medium uppercase tracking-wide truncate">{s.label}</span></div>
+            <div className="flex items-center gap-1.5 text-white/45">{s.icon}<span className="text-[12px] font-medium truncate">{s.label}</span></div>
             <p className="mt-1 text-[15px] font-medium truncate">{s.value}</p>
           </div>
         ))}

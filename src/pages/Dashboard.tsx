@@ -290,7 +290,7 @@ const Dashboard: React.FC = () => {
           className="absolute top-full left-0 right-0 mt-2 z-[100] overflow-hidden rounded-2xl panel border hairline shadow-2xl">
           <div className="max-h-[60dvh] overflow-y-auto custom-scrollbar py-1.5">
             {filteredCities.length > 0 && <>
-              <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-white/40">Saved places</p>
+              <p className="px-4 pt-2 pb-1 text-[12px] font-semibold text-white/45">Saved places</p>
               {filteredCities.map(city => (
                 <button key={city.id} onClick={() => handleSelectCity(city.id)} className="press w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-white/[.05]">
                   <MapPin size={16} className="text-white/40 shrink-0" />
@@ -299,7 +299,7 @@ const Dashboard: React.FC = () => {
                 </button>))}
             </>}
             {geocodingResults.length > 0 && <>
-              <p className="px-4 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-white/40">Results</p>
+              <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-white/45">Results</p>
               {geocodingResults.map(location => (
                 <button key={location.id} onClick={() => handleLocationSelect(location)} className="press w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-white/[.05]">
                   <MapPin size={16} className="text-white/40 shrink-0" />

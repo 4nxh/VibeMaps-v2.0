@@ -47,7 +47,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
           const row = (
             <>
               <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0a84ff]">{item.provider || item.author}</p>
+                <p className="text-[12px] font-semibold text-white/50">{item.provider || item.author}</p>
                 <h3 className="mt-1 text-[15px] leading-5 font-semibold text-white/95 line-clamp-3">{item.content}</h3>
                 <p className="mt-1.5 text-[12px] text-white/45">{item.category || 'General'} · {timeLabel(item.timestamp)}</p>
               </div>
