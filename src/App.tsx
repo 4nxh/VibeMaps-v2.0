@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -18,9 +19,8 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        {isLoading ? (
-          <LoadingScreen onLoadingComplete={() => setIsLoading(false)} />
-        ) : (
+        <AnimatePresence>{isLoading && <LoadingScreen onLoadingComplete={() => setIsLoading(false)} />}</AnimatePresence>
+        {!isLoading && (
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<Dashboard />} />

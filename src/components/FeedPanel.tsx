@@ -14,6 +14,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
   // News is state level; the selected city only picks the state
   const newsPlace = stateName || cityName || 'India';
   const CATS: ('All' | NewsCategory)[] = ['All','Calm','Tense','Business','Tech','Sports','Culture','Civic','General'];
+  const META: Record<string,{e:string;c:string}> = {All:{e:'✨',c:'linear-gradient(145deg,#bf5af2,#ff2d92)'},Calm:{e:'🌿',c:'#30d158'},Tense:{e:'🚨',c:'#ff453a'},Business:{e:'💼',c:'#0a84ff'},Tech:{e:'💻',c:'#5e5ce6'},Sports:{e:'🏆',c:'#ff9f0a'},Culture:{e:'🎭',c:'#ff375f'},Civic:{e:'🏛️',c:'#64d2ff'},General:{e:'📰',c:'#636366'}};
   const [active, setActive] = useState<'All' | NewsCategory>('All');
   const counts = useMemo(() => {
     const c: Record<string, number> = { All: items.length };
@@ -24,34 +25,34 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
 
   
   return (
-    <div className="rounded-xl overflow-hidden flex flex-col h-full border border-cyber-border bg-card shadow-2xl">
-      <div className="p-4 border-b border-cyber-border bg-secondary/50">
+    <div className="squircle overflow-hidden flex flex-col h-full bg-white/[.04] border border-white/10">
+      <div className="px-4 pt-4 pb-2">
         <div className="flex justify-between items-center mb-3">
           <div className="flex items-center gap-2">
-            <Globe size={16} className="text-primary" />
-            <span className="text-xs font-black uppercase tracking-widest text-foreground">
+            <span className="solid-icon w-9 h-9 text-lg" style={{background:'linear-gradient(145deg,#ff375f,#ff9f0a)'}}>📰</span>
+            <span className="text-[19px] font-bold tracking-tight">
               {newsPlace} News
             </span>
           </div>
           <div className="flex items-center gap-1">
             <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
             <span className="text-[10px] font-bold text-primary uppercase">
-              {isLoading ? 'Loading' : 'Streaming'}
+              {isLoading ? 'Loading…' : 'Live'}
             </span>
           </div>
         </div>
         
       </div>
       
-      <div className="flex flex-wrap gap-1.5 px-4 py-3 border-b border-cyber-border bg-secondary/30">
+      <div className="flex gap-2 px-4 py-3 overflow-x-auto no-scrollbar">
         {CATS.filter(c => c === 'All' || counts[c]).map(c => (
           <button key={c} onClick={() => setActive(c)}
-            className={`px-2 py-1 rounded-full text-[9px] font-black uppercase tracking-wider border transition-colors ${active === c ? 'bg-primary text-black border-primary' : 'border-cyber-border text-cyber-muted hover:text-primary hover:border-primary/50'}`}>
-            {c} {counts[c] || 0}
+            style={active===c?{background:META[c].c}:{}} className={`pill press shrink-0 px-3.5 py-2 text-[13px] font-semibold ${active===c?'text-white shadow-lg':'bg-white/10 text-white/75 hover:bg-white/15'}`}>
+            {META[c].e} {c} · {counts[c] || 0}
           </button>
         ))}
       </div>
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar relative">
+      <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-3 custom-scrollbar relative">
         {/* Loading Overlay */}
         <AnimatePresence>
           {isLoading && (
@@ -73,9 +74,9 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 }}
-                className="mt-4 text-sm font-mono text-primary uppercase tracking-widest"
+                className="mt-4 text-sm font-semibold text-white/70"
               >
-                Ingesting Data...
+                Finding your vibe…
               </motion.p>
               <motion.div
                 className="flex gap-1 mt-2"
@@ -125,7 +126,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
                   damping: 50,
                   delay: i * 0.05
                 }}
-                className="p-3 border border-cyber-border rounded bg-secondary/20 hover:border-cyber-text/30 transition-all duration-300 group"
+                className="p-4 squircle-sm bg-white/[.06] border border-white/10 hover:bg-white/[.09] transition group"
               >
               <div className="flex justify-between items-start mb-2">
                 <div className="flex items-center gap-2">
@@ -134,14 +135,15 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
                   ) : (
                     <MessageSquare size={12} className="text-neon-blue" />
                   )}
-                  <span className="text-[10px] font-bold text-cyber-text">{item.author}</span>
+                  <span className="text-[13px] font-semibold text-white/85">{item.author}</span>
                 </div>
-                <span className="text-[9px] font-mono text-cyber-muted">
+                <span className="text-[12px] text-white/45">
                   {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
               
-              <p className="text-xs mb-2 leading-relaxed text-secondary-foreground">
+              {item.imageUrl && <img src={item.imageUrl} alt="" loading="lazy" className="w-full h-36 object-cover rounded-2xl mb-3" onError={e=>{(e.target as HTMLImageElement).style.display='none'}} />}
+              <p className="text-[15px] font-medium mb-2 leading-snug text-white/92">
                 {item.content}
               </p>
               
@@ -154,22 +156,19 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
                     href={item.url} 
                     target="_blank" 
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[9px] text-primary hover:text-primary/80 transition-colors"
+                    className="pill press inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-semibold bg-[#0a84ff] text-white"
                   >
                     <ExternalLink size={10} />
-                    <span>Read full article</span>
+                    <span>Read story</span>
                   </a>
                 )}
               </div>
 
               <div className="flex justify-between items-center">
-                <div className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-tighter ${
-                  item.category === 'Tense' ? 'bg-destructive/10 text-destructive'
-                  : item.category === 'Calm' ? 'bg-primary/10 text-primary'
-                  : 'bg-cyber-border text-cyber-text'}`}>
-                  {item.category || 'General'}
+                <div style={{background:META[item.category||'General'].c}} className="pill px-2.5 py-1 text-[11px] font-bold text-white">
+                  {META[item.category||'General'].e} {item.category || 'General'}
                 </div>
-                {item.provider && <div className="text-[9px] font-bold uppercase text-cyber-muted">{item.provider}</div>}
+                {item.provider && <div className="text-[11px] font-semibold text-white/45">{item.provider}</div>}
               </div>
             </motion.div>
           ))}

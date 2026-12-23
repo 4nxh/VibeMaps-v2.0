@@ -36,7 +36,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-cyber-border bg-card p-6 shadow-2xl flex items-center justify-center h-[200px]">
+      <div className="squircle bg-white/[.04] border border-white/10 p-6 flex items-center justify-center h-[180px]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 size={32} className="text-primary animate-spin" />
           <span className="text-xs font-mono text-cyber-muted uppercase">Loading Weather...</span>
@@ -47,7 +47,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
 
   if (error || !weather) {
     return (
-      <div className="rounded-xl border border-cyber-border bg-card p-6 shadow-2xl flex items-center justify-center h-[200px]">
+      <div className="squircle bg-white/[.04] border border-white/10 p-6 flex items-center justify-center h-[180px]">
         <div className="flex flex-col items-center gap-2 text-center">
           <AlertTriangle size={32} className="text-destructive" />
           <span className="text-xs font-mono text-cyber-muted uppercase">{error || 'Weather data unavailable'}</span>
@@ -73,16 +73,16 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-xl border border-cyber-border bg-card shadow-2xl overflow-hidden"
+      className="squircle bg-gradient-to-br from-[#0a84ff]/25 via-white/[.06] to-[#ff9f0a]/15 border border-white/12 overflow-hidden"
     >
       {/* Header */}
-      <div className="p-4 border-b border-cyber-border bg-secondary/50">
+      <div className="px-5 pt-5 pb-1">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-black uppercase tracking-widest text-foreground">
+            <h3 className="text-[19px] font-bold tracking-tight">
               Weather
             </h3>
-            <p className="text-[9px] font-mono text-cyber-muted mt-1">
+            <p className="text-[13px] text-white/55 mt-0.5">
               {weather.location.name}, {weather.location.country}
               <span className={`ml-2 px-2 py-0.5 rounded text-[8px] font-bold ${isDay ? 'bg-yellow-500/20 text-yellow-400' : 'bg-blue-500/20 text-blue-400'}`}>
                 {isDay ? '☀️ DAY' : '🌙 NIGHT'}
@@ -94,7 +94,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
       </div>
 
       {/* Main Weather Display */}
-      <div className="p-6">
+      <div className="px-5 pb-5 pt-2">
         <div className="flex items-start justify-between mb-6">
           {/* Temperature */}
           <div className="flex items-center gap-4">
@@ -119,7 +119,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.2 }}
-                className="text-5xl font-black text-foreground"
+                className="text-6xl font-bold tracking-tight"
               >
                 {Math.round(weather.current.temp_c)}°
               </motion.div>
@@ -127,7 +127,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
-                className="text-xs text-cyber-muted uppercase font-mono mt-1"
+                className="text-[13px] text-white/55 mt-1"
               >
                 Feels like {Math.round(weather.current.feelslike_c)}°C
               </motion.div>
@@ -141,14 +141,14 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
             transition={{ delay: 0.2 }}
             className="text-right"
           >
-            <div className="text-sm font-bold text-primary uppercase">
+            <div className="text-[15px] font-semibold text-white/90">
               {weather.current.condition.text}
             </div>
           </motion.div>
         </div>
 
         {/* Weather Stats Grid */}
-        <div className="grid grid-cols-3 gap-3 mb-4">
+        <div className="grid grid-cols-3 gap-2.5 mb-3">
           <WeatherStat
             icon={<Wind size={14} />}
             label="Wind"
@@ -184,9 +184,9 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ cityName }) => {
 
         {/* AQI */}
         {aqi != null && (
-          <div className="mt-4 flex items-center justify-between p-4 rounded-lg border border-cyber-border bg-secondary/20">
-            <span className="text-[10px] font-black uppercase tracking-widest text-foreground">AQI</span>
-            <span className="text-2xl font-black" style={{ color: aqiColor }}>{Math.round(aqi)}</span>
+          <div className="mt-3 flex items-center justify-between px-5 py-4 squircle-sm bg-black/25 border border-white/10">
+            <span className="text-[15px] font-bold">🍃 AQI</span>
+            <span className="text-4xl font-bold tracking-tight" style={{ color: aqiColor }}>{Math.round(aqi)}</span>
           </div>
         )}
       </div>
@@ -200,10 +200,10 @@ const WeatherStat: React.FC<{
   value: string;
   sublabel?: string;
 }> = ({ icon, label, value, sublabel }) => (
-  <div className="flex flex-col items-center p-2 rounded bg-secondary/20 border border-cyber-border/50">
-    <div className="text-primary mb-1">{icon}</div>
-    <div className="text-[9px] text-cyber-muted uppercase font-mono mb-1">{label}</div>
-    <div className="text-xs font-bold text-foreground">{value}</div>
+  <div className="flex flex-col items-center p-3 squircle-sm bg-white/[.07] border border-white/8">
+    <div className="text-[#64d2ff] mb-1">{icon}</div>
+    <div className="text-[11px] text-white/50 mb-0.5">{label}</div>
+    <div className="text-[14px] font-bold">{value}</div>
     {sublabel && <div className="text-[8px] text-cyber-muted">{sublabel}</div>}
   </div>
 );

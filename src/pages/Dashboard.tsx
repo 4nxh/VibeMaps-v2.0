@@ -1,19 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Activity, 
-  Map as MapIcon, 
-  Settings, 
-  Bell, 
-  Search, 
-  X, 
-  Loader2, 
-  Globe,
-  Menu
-} from 'lucide-react';
+import { Search, X, Loader2 } from 'lucide-react';
 import CyberMap from '../components/CyberMap';
-import VibeScorecard from '../components/VibeScorecard';
-import TrendChart from '../components/TrendChart';
 import FeedPanel from '../components/FeedPanel';
 import GlobalRanking from '../components/GlobalRanking';
 import WeatherCard from '../components/WeatherCard';
@@ -21,7 +9,6 @@ import { getInitialCityVibes, simulateCityUpdate, generateVibeForLocation } from
 import { fetchNewsForState } from '../services/newsApi';
 import { resolveNewsPlace } from '../services/stateNews';
 import { CityVibe, FeedItem } from '../types/vibe';
-import { Input } from '../components/ui/input';
 // parseToken import removed - no longer needed with embedded token
 
 type NavItem = 'map' | 'rankings' | 'notifications' | 'settings';
@@ -280,336 +267,108 @@ const Dashboard: React.FC = () => {
     localStorage.setItem('vibemaps-selected-city', selectedCityId);
   }, [selectedCityId]);
 
-  return (
-    <div className="min-h-screen flex flex-col md:flex-row overflow-hidden bg-background text-foreground">
-      {/* Sidebar - Always visible */}
-      <nav 
-        className="w-full md:w-20 lg:w-24 border-b md:border-b-0 md:border-r border-cyber-border/30 flex flex-col items-center py-6 gap-8 z-50 backdrop-blur-2xl bg-background/30 shadow-2xl"
-        style={{
-          background: 'rgba(0, 0, 0, 0.4)',
-          backdropFilter: 'blur(20px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-          borderRight: '1px solid rgba(0, 255, 153, 0.1)',
-        }}
-      >
-        {/* Hamburger Toggle - Always visible */}
-        <button 
-          onClick={() => setIsSidebarExpanded(!isSidebarExpanded)}
-          className="w-12 h-12 rounded-xl flex items-center justify-center border border-primary/30 backdrop-blur-xl bg-primary/5 glow-green hover:bg-primary/15 transition-all duration-300 shadow-lg"
-          style={{
-            background: 'rgba(0, 255, 153, 0.08)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-          }}
-          title={isSidebarExpanded ? "Collapse Menu" : "Expand Menu"}
-        >
-          <Menu size={24} className="text-primary" />
-        </button>
+  const navBtn=(nav:NavItem,emoji:string,label:string,color:string,badge=false)=>(
+    <button key={nav} title={label} aria-label={label} onClick={()=>{setActiveNav(nav); if(nav==='notifications')setHasNotifications(false);}}
+      className={`solid-icon press relative w-12 h-12 text-[22px] ${activeNav===nav?'ring-2 ring-white/70 scale-105':'opacity-80 hover:opacity-100'}`}
+      style={{background:activeNav===nav?color:'rgba(255,255,255,.10)'}}>{emoji}
+      {badge&&hasNotifications&&<span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#ff2d55] ring-2 ring-[#0a1120]"/>}
+    </button>);
 
-        {/* Navigation Icons - Collapsible */}
-        <AnimatePresence>
-          {isSidebarExpanded && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3 }}
-              className="flex md:flex-col gap-4 overflow-x-auto md:overflow-visible px-4 md:px-0"
-            >
-              <SidebarIcon 
-                icon={<MapIcon size={20} />} 
-                active={activeNav === 'map'} 
-                onClick={() => setActiveNav('map')}
-                tooltip="Map View"
-              />
-              <SidebarIcon 
-                icon={<Globe size={20} />} 
-                active={activeNav === 'rankings'} 
-                onClick={() => setActiveNav('rankings')}
-                tooltip="Global Rankings"
-              />
-              <SidebarIcon 
-                icon={<Bell size={20} />} 
-                active={activeNav === 'notifications'} 
-                onClick={() => {
-                  setActiveNav('notifications');
-                  setHasNotifications(false);
-                }}
-                tooltip="Notifications"
-                badge={hasNotifications}
-              />
-              <SidebarIcon 
-                icon={<Settings size={20} />} 
-                active={activeNav === 'settings'} 
-                onClick={() => setActiveNav('settings')}
-                tooltip="Settings"
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+  return (
+    <div className="min-h-[100dvh] flex text-foreground">
+      {/* Desktop icon rail */}
+      <nav className="hidden lg:flex w-[84px] shrink-0 flex-col items-center py-5 gap-4 sticky top-0 h-[100dvh]">
+        <img src="/logo.svg" alt="VibeMaps" className="w-14 h-14 rounded-[18px] shadow-2xl floaty"/>
+        <div className="glass squircle flex flex-col gap-3 p-2.5 mt-2">
+          {navBtn('map','🗺️','Map','linear-gradient(145deg,#0a84ff,#5e5ce6)')}
+          {navBtn('rankings','🌍','Places','linear-gradient(145deg,#bf5af2,#ff2d92)')}
+          {navBtn('notifications','🔔','Notifications','linear-gradient(145deg,#ff9f0a,#ff453a)',true)}
+          {navBtn('settings','⚙️','Settings','linear-gradient(145deg,#636366,#2c2c2e)')}
+        </div>
       </nav>
 
-      {/* Main Content */}
-      <main className="flex-1 p-6 lg:p-10 overflow-y-auto custom-scrollbar space-y-8">
-        {/* Header */}
-        <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          {/* Left Section - Search */}
-          <div className="flex items-center gap-4 lg:flex-1">
-            {/* City Search - Top left */}
-            <div ref={searchRef} className="relative">
-              <div className={`flex items-center gap-2 px-5 py-3.5 rounded-xl border bg-secondary transition-all duration-300 ${
-                isSearchFocused 
-                  ? 'border-primary glow-green' 
-                  : 'border-cyber-border hover:border-cyber-text'
-              }`}>
-                {isSearching ? (
-                  <Loader2 size={18} className="text-primary animate-spin" />
-                ) : (
-                  <Search size={18} className={isSearchFocused ? 'text-primary' : 'text-cyber-muted'} />
-                )}
-                <input
-                  type="text"
-                  placeholder="Search anywhere in the world..."
-                  className="bg-transparent text-sm font-mono w-48 lg:w-64 xl:w-72 focus:outline-none placeholder:text-cyber-muted text-foreground"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setIsSearchFocused(true)}
-                />
-                {searchQuery && (
-                  <button onClick={() => setSearchQuery('')} className="text-cyber-muted hover:text-foreground transition-colors">
-                    <X size={18} />
-                  </button>
-                )}
-              </div>
-
-              {/* Search Results Dropdown */}
-              <AnimatePresence>
-                {isSearchFocused && (searchQuery || cities.length > 0) && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
-                    className="absolute top-full left-0 right-0 mt-2 border border-cyber-border rounded-xl shadow-2xl z-[100] overflow-hidden backdrop-blur-xl bg-card/95"
-                  >
-                    <div className="max-h-64 overflow-y-auto custom-scrollbar">
-                      {/* Show tracked cities first */}
-                      {filteredCities.length > 0 && (
-                        <>
-                          <div className="px-4 py-2 bg-secondary/50 border-b border-cyber-border">
-                            <span className="text-[9px] font-mono font-black uppercase tracking-widest text-primary">
-                              Tracked Cities
-                            </span>
-                          </div>
-                          {filteredCities.map((city) => (
-                            <button
-                              key={city.id}
-                              className="w-full px-4 py-4 text-left flex justify-between items-center group transition-colors border-b border-cyber-border hover:bg-secondary"
-                              onClick={() => handleSelectCity(city.id)}
-                            >
-                              <div className="flex flex-col">
-                                <span className="text-xs font-mono font-black uppercase tracking-widest text-cyber-text group-hover:text-primary">
-                                  {city.name}
-                                </span>
-                                <span className="text-[9px] font-mono mt-0.5 text-cyber-muted">
-                                  LAT: {city.coordinates[0].toFixed(2)} LON: {city.coordinates[1].toFixed(2)}
-                                </span>
-                              </div>
-                              <div className="text-right">
-                                <span className="text-xs font-mono font-black text-foreground group-hover:text-primary">
-                                  {Math.round(city.vibeScore)}
-                                </span>
-                                <div className="text-[8px] uppercase font-bold text-cyber-muted">Vibe</div>
-                              </div>
-                            </button>
-                          ))}
-                        </>
-                      )}
-                      
-                      {/* Show worldwide geocoding results */}
-                      {geocodingResults.length > 0 && (
-                        <>
-                          <div className="px-4 py-2 bg-secondary/50 border-b border-cyber-border">
-                            <span className="text-[9px] font-mono font-black uppercase tracking-widest text-primary">
-                              <Globe size={10} className="inline mr-1" />
-                              Worldwide Results
-                            </span>
-                          </div>
-                          {geocodingResults.map((location) => (
-                            <button
-                              key={location.id}
-                              className="w-full px-4 py-4 text-left flex justify-between items-center group transition-colors border-b border-cyber-border last:border-0 hover:bg-secondary"
-                              onClick={() => handleLocationSelect(location)}
-                            >
-                              <div className="flex flex-col">
-                                <span className="text-xs font-mono font-black uppercase tracking-widest text-cyber-text group-hover:text-primary">
-                                  {location.text}
-                                </span>
-                                <span className="text-[9px] font-mono mt-0.5 text-cyber-muted">
-                                  {location.place_name}
-                                </span>
-                                <span className="text-[9px] font-mono mt-0.5 text-cyber-muted">
-                                  LAT: {location.center[1].toFixed(2)} LON: {location.center[0].toFixed(2)}
-                                </span>
-                              </div>
-                              <div className="text-right">
-                                <Globe size={16} className="text-primary" />
-                              </div>
-                            </button>
-                          ))}
-                        </>
-                      )}
-
-                      {/* No results */}
-                      {searchQuery && !isSearching && filteredCities.length === 0 && geocodingResults.length === 0 && (
-                        <div className="px-5 py-5 text-center">
-                          <Globe size={16} className="text-cyber-muted mx-auto mb-2" />
-                          <span className="text-[10px] font-mono text-cyber-muted uppercase">No locations found</span>
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-
-          {/* Center Section - Logo/Home Button */}
-          <button 
-            onClick={() => setActiveNav('map')}
-            className="flex flex-col items-center justify-center group cursor-pointer transition-all duration-300 hover:scale-105"
-            title="Go to Home"
-          >
-            <h1 className="text-3xl lg:text-4xl font-black uppercase tracking-tighter text-foreground group-hover:text-primary transition-colors">
-              Vibe <span className="text-primary text-glow-green">MAPS</span>
-            </h1>
+      <main className="flex-1 min-w-0 px-3 sm:px-5 xl:px-6 py-3 sm:py-5 max-w-[1800px] mx-auto w-full">
+        {/* Header: logo left, search right. No window icons, no date/time. */}
+        <header className="flex items-center gap-3 mb-4">
+          <button onClick={()=>setActiveNav('map')} className="flex items-center gap-2.5 press shrink-0">
+            <img src="/logo.svg" alt="" className="w-11 h-11 rounded-[14px] lg:hidden"/>
+            <span className="text-left leading-none">
+              <span className="block text-[22px] sm:text-2xl font-bold tracking-tight">VibeMaps</span>
+              <span className="hidden sm:block text-[13px] text-white/55 mt-1">📍 {selectedCity.name} · {newsState}</span>
+            </span>
           </button>
-
-          {/* Right Section - Empty (Token embedded in code) */}
-          <div className="flex items-center gap-4 flex-wrap lg:flex-1 lg:justify-end">
-            {/* Token is now embedded - no input needed */}
+          <div ref={searchRef} className="relative flex-1 max-w-xl ml-auto">
+            <div className={`glass pill flex items-center gap-2 pl-4 pr-2 py-2 ${isSearchFocused?'ring-2 ring-[#0a84ff]/70':''}`}>
+              {isSearching?<Loader2 size={18} className="animate-spin text-[#0a84ff]"/>:<Search size={18} className="text-white/60"/>}
+              <input type="text" placeholder="Search vibes, places…" aria-label="Search places"
+                className="bg-transparent flex-1 min-w-0 text-[15px] focus:outline-none placeholder:text-white/45"
+                value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} onFocus={()=>setIsSearchFocused(true)}/>
+              {searchQuery&&<button aria-label="Clear search" onClick={()=>setSearchQuery('')} className="solid-icon w-8 h-8 !rounded-full bg-white/15"><X size={15}/></button>}
+            </div>
+            <AnimatePresence>{isSearchFocused&&(searchQuery||cities.length>0)&&(
+              <motion.div initial={{opacity:0,y:8,scale:.98}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:8,scale:.98}}
+                className="glass squircle absolute top-full left-0 right-0 mt-2 z-[100] overflow-hidden !bg-[#101a2e]/95">
+                <div className="max-h-80 overflow-y-auto custom-scrollbar p-2">
+                  {filteredCities.length>0&&<><p className="px-3 pt-2 pb-1 text-[12px] font-semibold text-white/45">Saved places</p>
+                    {filteredCities.map(city=>(
+                      <button key={city.id} onClick={()=>handleSelectCity(city.id)} className="w-full px-3 py-2.5 rounded-2xl text-left flex justify-between items-center hover:bg-white/10 press">
+                        <span><span className="block text-[15px] font-semibold">📍 {city.name}</span><span className="text-[12px] text-white/45">{city.state||''}</span></span>
+                        <span className="text-[13px] font-bold text-[#30d158]">{Math.round(city.vibeScore)}</span>
+                      </button>))}</>}
+                  {geocodingResults.length>0&&<><p className="px-3 pt-3 pb-1 text-[12px] font-semibold text-white/45">Worldwide</p>
+                    {geocodingResults.map(location=>(
+                      <button key={location.id} onClick={()=>handleLocationSelect(location)} className="w-full px-3 py-2.5 rounded-2xl text-left hover:bg-white/10 press">
+                        <span className="block text-[15px] font-semibold">🌍 {location.text}</span>
+                        <span className="text-[12px] text-white/45">{location.place_name}</span>
+                      </button>))}</>}
+                  {searchQuery&&!isSearching&&filteredCities.length===0&&geocodingResults.length===0&&(
+                    <p className="px-4 py-6 text-center text-sm text-white/50">No locations found</p>)}
+                </div>
+              </motion.div>)}
+            </AnimatePresence>
           </div>
         </header>
 
-        {/* Dashboard Grid */}
-        {activeNav === 'map' ? (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-            <div className="xl:col-span-8 space-y-8">
-              <CyberMap 
-                cities={cities} 
-                selectedCityId={selectedCityId} 
-                onSelectCity={handleSelectCity} 
-                isUpdating={isUpdating}
-                mapboxToken={mapboxToken}
-                onMapClick={handleMapClick}
-              />
-              
-              {/* Weather Section */}
-              <WeatherCard cityName={selectedCity.name} />
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <VibeScorecard city={selectedCity} isUpdating={isUpdating} />
-                <TrendChart city={selectedCity} />
-              </div>
-            </div>
-
-            <div className="xl:col-span-4 h-[600px] xl:h-[880px]">
-              <FeedPanel items={feed} cityName={selectedCity.name} stateName={newsState} isLoading={isUpdating} />
-            </div>
+        {activeNav==='map'?(
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_430px] gap-4 items-start">
+            <section className="glass squircle overflow-hidden relative [&>div]:!h-[46dvh] xl:[&>div]:!h-[calc(100dvh-118px)] [&>div]:!rounded-[28px]">
+              <CyberMap cities={cities} selectedCityId={selectedCityId} onSelectCity={handleSelectCity}
+                isUpdating={isUpdating} mapboxToken={mapboxToken} onMapClick={handleMapClick}/>
+              <div className="absolute left-3 bottom-3 z-10 glass pill px-3.5 py-2 text-[13px] font-semibold pointer-events-none">✨ {selectedCity.name} · {newsState} news</div>
+            </section>
+            {/* Mobile bottom sheet / desktop right column */}
+            <section className="relative z-10 -mt-8 xl:mt-0 rounded-t-[32px] xl:rounded-[28px] glass p-3 sm:p-4 space-y-4 xl:sticky xl:top-5 xl:max-h-[calc(100dvh-40px)] xl:overflow-y-auto custom-scrollbar">
+              <div className="xl:hidden w-10 h-1.5 rounded-full bg-white/30 mx-auto -mt-1"/>
+              <WeatherCard cityName={selectedCity.name}/>
+              <div className="h-[62dvh] xl:h-[520px]"><FeedPanel items={feed} cityName={selectedCity.name} stateName={newsState} isLoading={isUpdating}/></div>
+            </section>
           </div>
-        ) : activeNav === 'rankings' ? (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-            <div className="xl:col-span-5 h-[600px] xl:h-[880px]">
-              <GlobalRanking 
-                cities={cities}
-                onCitySelect={handleSelectCity}
-                selectedCityId={selectedCityId}
-                onRemoveCity={handleRemoveCity}
-              />
-            </div>
-            
-            <div className="xl:col-span-7 space-y-8">
-              <CyberMap 
-                cities={cities} 
-                selectedCityId={selectedCityId} 
-                onSelectCity={handleSelectCity} 
-                isUpdating={isUpdating}
-                mapboxToken={mapboxToken}
-                onMapClick={handleMapClick}
-              />
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <VibeScorecard city={selectedCity} isUpdating={isUpdating} />
-                <TrendChart city={selectedCity} />
-              </div>
-            </div>
+        ):activeNav==='rankings'?(
+          <div className="grid grid-cols-1 xl:grid-cols-[430px_minmax(0,1fr)] gap-4 items-start">
+            <div className="h-[70dvh]"><GlobalRanking cities={cities} onCitySelect={handleSelectCity} selectedCityId={selectedCityId} onRemoveCity={handleRemoveCity}/></div>
+            <section className="glass squircle overflow-hidden [&>div]:!h-[70dvh] [&>div]:!rounded-[28px]">
+              <CyberMap cities={cities} selectedCityId={selectedCityId} onSelectCity={handleSelectCity} isUpdating={isUpdating} mapboxToken={mapboxToken} onMapClick={handleMapClick}/>
+            </section>
           </div>
-        ) : (
-          <div className="border border-cyber-border rounded-2xl p-12 text-center">
-            <p className="text-cyber-muted font-mono uppercase text-sm">
-              {activeNav === 'notifications' && 'Notifications Panel - Coming Soon'}
-              {activeNav === 'settings' && 'Settings Panel - Coming Soon'}
-            </p>
+        ):(
+          <div className="glass squircle p-12 text-center text-white/60">
+            <div className="text-5xl mb-3">{activeNav==='notifications'?'🔔':'⚙️'}</div>
+            {activeNav==='notifications'?'No new notifications':'Settings coming soon'}
           </div>
         )}
 
-        {/* Footer Stats */}
-        <footer className="grid grid-cols-2 md:grid-cols-4 gap-6 pb-12">
-          <FooterStat label="Network Coverage" value="Global" sub="Across 195 Regions" />
-          <FooterStat label="Active Nodes" value={cities.length.toString()} sub="Monitored Clusters" />
-          <FooterStat label="Core Engine" value="Vibe AI" sub="Analysis Framework" />
-          <FooterStat label="Uplink Rate" value="1.2 GB/s" sub="Ingested Metadata" />
-        </footer>
+        <footer className="py-5 text-center text-[12px] text-white/40">📰 Currents · Google News · BBC · Guardian &nbsp;·&nbsp; 🌤️ Open-Meteo &nbsp;·&nbsp; 🗺️ Mapbox</footer>
       </main>
+
+      {/* Mobile bottom nav */}
+      <nav className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-[90] glass pill flex gap-2 p-2">
+        {navBtn('map','🗺️','Map','linear-gradient(145deg,#0a84ff,#5e5ce6)')}
+        {navBtn('rankings','🌍','Places','linear-gradient(145deg,#bf5af2,#ff2d92)')}
+        {navBtn('notifications','🔔','Notifications','linear-gradient(145deg,#ff9f0a,#ff453a)',true)}
+        {navBtn('settings','⚙️','Settings','linear-gradient(145deg,#636366,#2c2c2e)')}
+      </nav>
     </div>
   );
 };
-
-const SidebarIcon = ({ 
-  icon, 
-  active = false, 
-  onClick, 
-  tooltip,
-  badge = false
-}: { 
-  icon: React.ReactNode; 
-  active?: boolean; 
-  onClick?: () => void;
-  tooltip?: string;
-  badge?: boolean;
-}) => (
-  <button 
-    onClick={onClick}
-    title={tooltip}
-    className={`relative p-4 rounded-xl transition-all duration-300 group cursor-pointer backdrop-blur-xl shadow-lg ${
-      active 
-        ? 'text-primary glow-green border border-primary/30' 
-        : 'text-cyber-muted hover:text-foreground border border-transparent hover:border-primary/20'
-    }`}
-    style={{
-      background: active 
-        ? 'rgba(0, 255, 153, 0.08)' 
-        : 'rgba(255, 255, 255, 0.03)',
-      backdropFilter: 'blur(10px)',
-      WebkitBackdropFilter: 'blur(10px)',
-    }}
-  >
-    {icon}
-    {badge && (
-      <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-destructive animate-pulse shadow-lg" />
-    )}
-  </button>
-);
-
-const FooterStat = ({ label, value, sub }: { label: string; value: string; sub: string }) => (
-  <div className="border border-cyber-border p-5 rounded-2xl backdrop-blur-sm bg-secondary/20">
-    <div className="text-[10px] font-black uppercase mb-2 tracking-widest text-cyber-muted">
-      {label}
-    </div>
-    <div className="text-2xl font-black uppercase tracking-tighter text-foreground">
-      {value}
-    </div>
-    <div className="text-[10px] text-primary uppercase tracking-[0.2em] mt-1">{sub}</div>
-  </div>
-);
 
 export default Dashboard;
