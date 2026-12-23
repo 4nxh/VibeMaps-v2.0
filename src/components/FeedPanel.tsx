@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FeedItem } from '../types/vibe';
-import { Twitter, MessageSquare, Globe, Newspaper, ExternalLink, Loader2 } from 'lucide-react';
+import { MessageSquare, Globe, Newspaper, ExternalLink, Loader2 } from 'lucide-react';
 
 interface FeedPanelProps {
   items: FeedItem[];
@@ -14,7 +14,6 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
   // News is state level; the selected city only picks the state
   const newsPlace = stateName || cityName || 'India';
 
-  const twitterSearchUrl = `https://twitter.com/search?q=${encodeURIComponent(newsPlace)}&src=typed_query&f=live`;
   
   return (
     <div className="rounded-xl overflow-hidden flex flex-col h-full border border-cyber-border bg-card shadow-2xl">
@@ -34,19 +33,6 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
           </div>
         </div>
         
-        {/* Twitter Search Button */}
-        <a
-          href={twitterSearchUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/30 transition-all duration-300 group"
-        >
-          <Twitter size={14} className="text-primary group-hover:scale-110 transition-transform" />
-          <span className="text-[10px] font-black uppercase tracking-widest text-primary">
-            View Live Tweets for {newsPlace}
-          </span>
-          <ExternalLink size={10} className="text-primary" />
-        </a>
       </div>
       
       <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar relative">
@@ -127,9 +113,7 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
               >
               <div className="flex justify-between items-start mb-2">
                 <div className="flex items-center gap-2">
-                  {item.source === 'Twitter/X' ? (
-                    <Twitter size={12} className="text-cyber-muted" />
-                  ) : item.source === 'News API' ? (
+                  {item.source === 'News API' ? (
                     <Newspaper size={12} className="text-primary" />
                   ) : (
                     <MessageSquare size={12} className="text-neon-blue" />
@@ -147,18 +131,6 @@ const FeedPanel: React.FC<FeedPanelProps> = ({ items, cityName, stateName, isLoa
               
               {/* Show external links */}
               <div className="flex gap-3 mb-2">
-                {/* Twitter/X search link */}
-                {item.source === 'Twitter/X' && (
-                  <a 
-                    href={`https://twitter.com/search?q=${encodeURIComponent(item.content)}&src=typed_query&f=live`}
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[9px] text-cyan-400 hover:text-cyan-300 transition-colors"
-                  >
-                    <Twitter size={10} />
-                    <span>Search on X</span>
-                  </a>
-                )}
                 
                 {/* News article link */}
                 {item.url && (

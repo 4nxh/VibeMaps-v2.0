@@ -1,6 +1,6 @@
-// Server-side Currents proxy. NEWS_API_KEY is read only here and sent
-// as an Authorization header, never to the browser or in a URL.
-// News is state level only, with India fallback.
+// Server-side news merge: Currents (key only here, Authorization header)
+// + Google News RSS (India edition, state query) + BBC India RSS
+// + Guardian India RSS. No X/Reddit scraping. Each source fails gracefully.
 const STATES = new Set([
   'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh','goa',
   'gujarat','haryana','himachal pradesh','jharkhand','karnataka','kerala',
@@ -10,44 +10,114 @@ const STATES = new Set([
   'chandigarh','dadra and nagar haveli and daman and diu','delhi',
   'jammu and kashmir','ladakh','lakshadweep','puducherry','india',
 ]);
-const cache=new Map(); const TTL=3600000;
-const title=s=>s.replace(/\b(?!and\b)\w/g,c=>c.toUpperCase());
-function sourceName(a){
-  if(a.author) return String(a.author).slice(0,80);
-  try{return new URL(a.url).hostname.replace(/^www\./,'');}catch{return 'Currents';}
+const cache = new Map(); const TTL = 3600000;
+const UA = 'VibeMaps/1.0 (+https://vibe-maps-v2-0.vercel.app)';
+const titleCase = s => s.replace(/\b(?!and\b)\w/g, c => c.toUpperCase());
+const decode = s => String(s || '')
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+  .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'")
+  .replace(/&#(\d+);/g, (_,n)=>String.fromCodePoint(+n))
+  .replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+const tag = (xml,name) => {
+  const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`,'i'));
+  return m ? decode(m[1]) : '';
+};
+function parseRss(xml, provider, fallbackSource){
+  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [];
+  return items.slice(0,25).map(item => {
+    let headline = tag(item,'title');
+    const url = tag(item,'link');
+    let source = tag(item,'source') || fallbackSource;
+    // Google News titles end with " - Publisher"
+    if(provider==='Google News'){
+      const cut = headline.lastIndexOf(' - ');
+      if(cut > 20){ if(!source || source===fallbackSource) source = headline.slice(cut+3).trim(); headline = headline.slice(0,cut).trim(); }
+    }
+    const img = item.match(/<media:(?:thumbnail|content)[^>]+url=["']([^"']+)["']/i);
+    const date = tag(item,'pubDate') || tag(item,'dc:date');
+    const published = date && !isNaN(Date.parse(date)) ? new Date(date).toISOString() : new Date().toISOString();
+    return {
+      source:{id:null,name:source||fallbackSource}, provider,
+      author:source||fallbackSource, title:headline,
+      description:tag(item,'description')||null, url,
+      urlToImage:img?decode(img[1]):null, publishedAt:published,
+      content:tag(item,'description')||null,
+    };
+  }).filter(a=>a.title && a.url);
 }
-async function fetchArticles(state,key,latest=false){
-  const ck=(latest?'latest:':'')+state.toLowerCase(), hit=cache.get(ck);
-  if(hit&&Date.now()-hit.t<TTL) return {articles:hit.articles,upstreamStatus:200};
-  const url=latest
-    ? 'https://api.currentsapi.services/v1/latest-news?language=en&page_size=10'
-    : `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent(state)}&language=en&page_size=10`;
-  const r=await fetch(url,{headers:{Authorization:`Bearer ${key}`,'User-Agent':'VibeMaps/1.0 (+https://vibe-maps-v2-0.vercel.app)'},signal:AbortSignal.timeout(10000)});
-  if(!r.ok) return {articles:[],upstreamStatus:r.status};
-  const d=await r.json();
-  const list=Array.isArray(d.news)?d.news:Array.isArray(d.articles)?d.articles:[];
-  const articles=list.filter(a=>a&&a.title&&a.url).slice(0,10).map(a=>({
-    source:{id:null,name:sourceName(a)}, author:a.author||null,
-    title:String(a.title), description:a.description||null, url:String(a.url),
-    urlToImage:a.image&&a.image!=='None'?a.image:null,
-    publishedAt:a.published||a.publishedAt||new Date().toISOString(),
-    content:a.description||null,
-  }));
-  if(articles.length) cache.set(ck,{t:Date.now(),articles});
-  return {articles,upstreamStatus:r.status};
+async function fetchRss(url, provider, fallbackSource){
+  let r = await fetch(url,{headers:{'User-Agent':UA,Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(10000)});
+  if(r.status===429 || r.status>=500){
+    await new Promise(done=>setTimeout(done,900));
+    r = await fetch(url,{headers:{'User-Agent':UA,Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(10000)});
+  }
+  if(!r.ok) throw new Error(provider+' '+r.status);
+  return {provider,status:r.status,articles:parseRss(await r.text(),provider,fallbackSource)};
 }
+async function fetchCurrents(state,key){
+  if(!key) return {provider:'Currents',status:0,articles:[]};
+  const url = `https://api.currentsapi.services/v1/search?keywords=${encodeURIComponent(state)}&language=en&page_size=10`;
+  const r = await fetch(url,{headers:{Authorization:`Bearer ${key}`,'User-Agent':UA},signal:AbortSignal.timeout(10000)});
+  if(!r.ok) return {provider:'Currents',status:r.status,articles:[]};
+  const d = await r.json();
+  const list = Array.isArray(d.news)?d.news:Array.isArray(d.articles)?d.articles:[];
+  const articles = list.filter(a=>a&&a.title&&a.url).slice(0,10).map(a=>{
+    let name = a.author ? String(a.author).slice(0,80) : 'Currents';
+    if(!a.author){ try{name=new URL(a.url).hostname.replace(/^www\./,'');}catch{} }
+    return {source:{id:null,name},provider:'Currents',author:name,title:String(a.title),
+      description:a.description||null,url:String(a.url),
+      urlToImage:a.image&&a.image!=='None'?a.image:null,
+      publishedAt:a.published||a.publishedAt||new Date().toISOString(),content:a.description||null};
+  });
+  return {provider:'Currents',status:r.status,articles};
+}
+const normTitle = s => s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const normUrl = s => { try{const u=new URL(s);return (u.hostname+u.pathname).replace(/\/$/,'').toLowerCase();}catch{return s.toLowerCase();} };
 export default async function handler(req,res){
   if(req.method!=='GET') return res.status(405).json({error:'Method not allowed'});
-  const raw=String(req.query.state||'').trim().slice(0,60);
-  const requestedState=STATES.has(raw.toLowerCase())?title(raw.toLowerCase()):'India';
-  const key=String(process.env.NEWS_API_KEY||'').trim().replace(/^["']|["']$/g,'').replace(/^Bearer\s+/i,'').trim();
-  if(!key){res.setHeader('Cache-Control','no-store');return res.status(200).json({status:'ok',state:requestedState,requestedState,articles:[],upstreamStatus:0,diagnostic:'key_missing'});}
-  try{
-    let out=await fetchArticles(requestedState,key); let state=requestedState;
-    const upstreamStatuses=[out.upstreamStatus];
-    if(!out.articles.length&&requestedState!=='India'){out=await fetchArticles('India',key);upstreamStatuses.push(out.upstreamStatus);state='India';}
-    if(!out.articles.length){out=await fetchArticles('India',key,true);upstreamStatuses.push(out.upstreamStatus);state='India';}
-    res.setHeader('Cache-Control',out.articles.length?'s-maxage=3600, stale-while-revalidate=600':'no-store');
-    return res.status(200).json({status:'ok',state,requestedState,articles:out.articles,upstreamStatus:out.upstreamStatus,upstreamStatuses});
-  }catch(e){res.setHeader('Cache-Control','no-store');return res.status(200).json({status:'ok',state:requestedState,requestedState,articles:[],upstreamStatus:0,diagnostic:String(e&&e.name||'fetch_error')});}
+  const raw = String(req.query.state||'').trim().slice(0,60);
+  const requestedState = STATES.has(raw.toLowerCase()) ? titleCase(raw.toLowerCase()) : 'India';
+  const hit = cache.get(requestedState);
+  if(hit && Date.now()-hit.t < TTL){
+    res.setHeader('Cache-Control','s-maxage=3600, stale-while-revalidate=600');
+    return res.status(200).json(hit.body);
+  }
+  const key = String(process.env.NEWS_API_KEY||'').trim().replace(/^["']|["']$/g,'').replace(/^Bearer\s+/i,'').trim();
+  const q = encodeURIComponent(requestedState==='India' ? 'India' : requestedState+' India');
+  const jobs = [
+    fetchCurrents(requestedState,key),
+    fetchRss(`https://news.google.com/rss/search?q=${q}&hl=en-IN&gl=IN&ceid=IN:en`,'Google News','Google News'),
+    fetchRss('https://feeds.bbci.co.uk/news/world/asia/india/rss.xml','BBC','BBC News'),
+    fetchRss('https://www.theguardian.com/world/india/rss','Guardian','The Guardian'),
+  ];
+  const settled = await Promise.allSettled(jobs);
+  const providers = ['Currents','Google News','BBC','Guardian'];
+  const sources = {}; const upstreamStatuses = [];
+  let merged = [];
+  settled.forEach((s,i)=>{
+    const provider = providers[i];
+    if(s.status==='fulfilled'){
+      sources[provider] = s.value.articles.length;
+      upstreamStatuses.push(s.value.status);
+      merged.push(...s.value.articles);
+    } else { sources[provider]=0; upstreamStatuses.push(0); }
+  });
+  // Dedupe by normalized title or URL, keep first (Currents, then Google, BBC, Guardian)
+  const seenT=new Set(), seenU=new Set();
+  merged = merged.filter(a=>{
+    const t=normTitle(a.title), u=normUrl(a.url);
+    if(seenT.has(t)||seenU.has(u)) return false;
+    seenT.add(t); seenU.add(u); return true;
+  });
+  const needle = requestedState.toLowerCase();
+  const relevance = a => (a.title+' '+(a.description||'')).toLowerCase().includes(needle) ? 1 : 0;
+  merged.sort((a,b)=> relevance(b)-relevance(a) || Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  const articles = merged.slice(0,20);
+  const body = {status:'ok',state:requestedState,requestedState,articles,
+    sources,totalResults:articles.length,
+    upstreamStatus:upstreamStatuses[0],upstreamStatuses};
+  if(articles.length) cache.set(requestedState,{t:Date.now(),body});
+  res.setHeader('Cache-Control',articles.length?'s-maxage=3600, stale-while-revalidate=600':'no-store');
+  return res.status(200).json(body);
 }

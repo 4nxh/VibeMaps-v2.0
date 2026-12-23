@@ -17,7 +17,7 @@ import TrendChart from '../components/TrendChart';
 import FeedPanel from '../components/FeedPanel';
 import GlobalRanking from '../components/GlobalRanking';
 import WeatherCard from '../components/WeatherCard';
-import { getInitialCityVibes, generateMockFeed, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
+import { getInitialCityVibes, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
 import { fetchNewsForState } from '../services/newsApi';
 import { resolveNewsState } from '../services/stateNews';
 import { CityVibe, FeedItem } from '../types/vibe';
@@ -62,7 +62,7 @@ const Dashboard: React.FC = () => {
     const saved = localStorage.getItem('vibemaps-selected-city');
     return saved || cities[0]?.id;
   });
-  const [feed, setFeed] = useState<FeedItem[]>(() => generateMockFeed(cities[0].name));
+  const [feed, setFeed] = useState<FeedItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -89,18 +89,7 @@ const Dashboard: React.FC = () => {
       setNewsState(state);
       const newsArticles = await fetchNewsForState(state);
       
-      // Generate mock Twitter/X and Local News items - only city-specific content
-      const mockItems = generateMockFeed(cityName);
-      
-      // Combine real news with mock data
-      // Add 3-5 news articles, rest from mock data
-      const newsCount = Math.min(newsArticles.length, 5);
-      const mockCount = Math.max(10 - newsCount, 5);
-      
-      const newFeedItems = [
-        ...newsArticles.slice(0, newsCount),
-        ...mockItems.slice(0, mockCount)
-      ];
+      const newFeedItems = newsArticles.slice(0, 20);
       
       // Sort by timestamp (newest first)
       newFeedItems.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
@@ -120,8 +109,7 @@ const Dashboard: React.FC = () => {
       ));
     } catch (error) {
       console.error('Error refreshing city data:', error);
-      // Fallback to mock data if news API fails
-      const newFeedItems = generateMockFeed(cityName);
+      const newFeedItems: FeedItem[] = [];
       if (replaceAll) {
         setFeed(newFeedItems);
       } else {
