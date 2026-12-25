@@ -1,6 +1,7 @@
 .vm-workspace{position:relative;height:100dvh;overflow:hidden;background:var(--bg);color:#fff;font-size:15px}
 .vm-map,.vm-canvas{position:absolute!important;inset:0}
 .glass-surface,.vm-search-field,.vm-chips button,.vm-controls,.vm-map-status{background:rgba(28,28,30,.65);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.22),0 8px 30px rgba(0,0,0,.3)}
+.vm-results{background:rgba(44,44,46,.97)}
 .vm-sidebar{position:absolute;z-index:5;inset:12px auto 12px 12px;width:380px;border-radius:28px;padding:12px;display:flex;flex-direction:column;gap:12px}
 .vm-scroll{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;border-radius:16px}
 .vm-overlay{position:absolute;z-index:4;top:16px;left:408px;right:16px;pointer-events:none;display:grid;gap:8px}
@@ -46,10 +47,10 @@
 .vm-workspace button,.vm-sidebar button,.vm-sheet button,.vm-tabbar button,.story{transition:scale .15s}
 .vm-workspace button:active:not(.vm-pin),.vm-sheet button:active,.vm-tabbar button:active,.story:active{scale:.96}
 @media(max-width:767px){
-.vm-overlay{top:calc(10px + env(safe-area-inset-top));left:12px;right:12px}
+.vm-overlay{top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:70}
 .vm-controls{top:124px;bottom:auto;right:12px}
 .vm-map-status{right:auto;left:12px}
 .mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{left:8px!important;bottom:calc(var(--sheet)*100dvh)!important}
 .mapboxgl-ctrl-bottom-right{left:auto!important}
 }
-@media(prefers-reduced-transparency:reduce){.glass-surface,.vm-search-field,.vm-chips button,.vm-controls,.vm-map-status{background:var(--s1);backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){.glass-surface,.vm-search-field,.vm-chips button,.vm-controls,.vm-map-status,.vm-results{background:var(--s1);backdrop-filter:none}}
