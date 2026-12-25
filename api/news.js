@@ -13,13 +13,23 @@ const STATES = new Set([
   'jammu and kashmir','ladakh','lakshadweep','puducherry','india',
 ]);
 const cache = new Map(); const TTL = 3600000;
+const MAX_CACHE_ENTRIES = 128;
+function publisherUrl(value, photo = false) {
+  if (typeof value !== 'string' || value.length > 4096) return null;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return null;
+    if (url.protocol === 'https:' || (!photo && url.protocol === 'http:')) return url.href;
+  } catch { /* An incomplete provider URL is unusable. */ }
+  return null;
+}
 const UA = 'VibeMaps/1.0 (+https://vibe-maps-v2-0.vercel.app)';
 const titleCase = s => s.replace(/\b(?!and\b)\w/g, c => c.toUpperCase());
 const decode = s => String(s || '')
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
   .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
   .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'")
-  .replace(/&#(\d+);/g, (_,n)=>String.fromCodePoint(+n))
+  .replace(/&#(\d+);/g, (_,n)=> Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : '')
   .replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 const tag = (xml,name) => {
   const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`,'i'));
@@ -29,7 +39,7 @@ function parseRss(xml, provider, fallbackSource){
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [];
   return items.slice(0,25).map(item => {
     let headline = tag(item,'title');
-    const url = tag(item,'link');
+    const url = publisherUrl(tag(item,'link'));
     let source = tag(item,'source') || fallbackSource;
     // Google News titles end with " - Publisher"
     if(provider==='Google News'){
@@ -49,13 +59,14 @@ function parseRss(xml, provider, fallbackSource){
   }).filter(a=>a.title && a.url);
 }
 function rssPhoto(item) {
-  for (const [element, kind, attributes] of item.matchAll(/<(media:thumbnail|media:content|enclosure)\b([^>]*)>/gi)) {
+  for (const [, kind, attributes] of item.matchAll(/<(media:thumbnail|media:content|enclosure)\b([^>]*)>/gi)) {
     const attrs = Object.fromEntries(Array.from(attributes.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g),
       ([, name, , value]) => [name.toLowerCase(), value]));
     if (kind.toLowerCase() === 'enclosure' && !/^image\//i.test(attrs.type || '')) continue;
     if (attrs.type && !/^image\//i.test(attrs.type)) continue;
     if (attrs.medium && attrs.medium.toLowerCase() !== 'image') continue;
-    if (attrs.url) return decode(attrs.url);
+    const url = attrs.url && publisherUrl(decode(attrs.url), true);
+    if (url) return url;
   }
   return null;
 }
@@ -79,10 +90,10 @@ async function fetchCurrents(state,key){
     let name = a.author ? String(a.author).slice(0,80) : 'Currents';
     if(!a.author){ try{name=new URL(a.url).hostname.replace(/^www\./,'');}catch{} }
     return {source:{id:null,name},provider:'Currents',author:name,title:String(a.title),
-      description:a.description||null,url:String(a.url),
-      urlToImage:a.image&&a.image!=='None'?a.image:null,
+      description:a.description||null,url:publisherUrl(a.url),
+      urlToImage:publisherUrl(a.image, true),
       publishedAt:(()=>{const raw=String(a.published||a.publishedAt||'').trim();let d=new Date(raw);if(isNaN(d.getTime()))d=new Date(raw.replace(' ','T').replace(/\s*([+-]\d{2})(\d{2})$/,'$1:$2'));return isNaN(d.getTime())?new Date(0).toISOString():d.toISOString();})(),content:a.description||null};
-  });
+  }).filter(article => article.url);
   return {provider:'Currents',status:r.status,articles};
 }
 const normTitle = s => s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
@@ -106,7 +117,7 @@ export default async function handler(req,res){
   const key = String(process.env.NEWS_API_KEY||'').trim().replace(/^["']|["']$/g,'').replace(/^Bearer\s+/i,'').trim();
   const q = encodeURIComponent(query);
   const EDITIONS = {'India':['en-IN','IN'],'United States':['en-US','US'],'United Kingdom':['en-GB','GB'],'Australia':['en-AU','AU'],'Canada':['en-CA','CA'],'United Arab Emirates':['en-AE','AE'],'Singapore':['en-SG','SG'],'Pakistan':['en-PK','PK'],'Bangladesh':['en-BD','BD'],'Nepal':['en-NP','NP'],'Sri Lanka':['en-LK','LK'],'New Zealand':['en-NZ','NZ'],'South Africa':['en-ZA','ZA'],'Ireland':['en-IE','IE'],'Philippines':['en-PH','PH'],'Malaysia':['en-MY','MY'],'Indonesia':['en-ID','ID'],'Hong Kong':['en-HK','HK']};
-  const [hl,gl] = EDITIONS[country] || ['en-US','US'];
+  const [hl,gl] = Object.hasOwn(EDITIONS, country) ? EDITIONS[country] : ['en-US','US'];
   const isIndia = country==='India';
   const jobs = [
     fetchCurrents(query,key),
@@ -155,7 +166,12 @@ export default async function handler(req,res){
   const body = {status:'ok',state:requestedState,requestedState,place:requestedState,country,query,articles,
     sources,totalResults:articles.length,
     upstreamStatus:upstreamStatuses[0],upstreamStatuses};
-  if(articles.length) cache.set(query+'|'+country,{t:Date.now(),body});
+  if (articles.length) {
+    const cacheKey = query+'|'+country;
+    cache.delete(cacheKey);
+    if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
+    cache.set(cacheKey,{t:Date.now(),body});
+  }
   res.setHeader('Cache-Control',articles.length?'s-maxage=3600, stale-while-revalidate=600':'no-store');
   return res.status(200).json(body);
 }

@@ -143,3 +143,25 @@ test('Maharashtra includes Pune stories with publisher enclosures and excludes p
     ['Prune and punnet harvest', true, null],
   ]);
 });
+
+test('Only web article links and HTTPS publisher photos reach news clients', async t => {
+  const rss = item('City report', '2026-03-12', 'valid').replace('</item>',
+    '<media:thumbnail url="ftp://example.org/old.jpg"/></item>') +
+    item('Other report', '2026-03-12', 'other').replace('https://example.org/other', 'ftp://example.org/other');
+  t.mock.method(globalThis, 'fetch', async () => new Response(rss));
+  const {data} = await call(news, {place:'Photo review'});
+  assert.deepEqual(data.articles.map(a => [a.url, a.urlToImage]), [['https://example.org/valid', null]]);
+});
+
+test('Frequently reused results are cached and the oldest entry is eventually evicted', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(item('Regional news','2026-03-12','news')));
+  const first = {place:'Cache fixture 0'};
+  await call(news, first);
+  const initialCalls = fetch.mock.callCount();
+  await call(news, first);
+  assert.equal(fetch.mock.callCount(), initialCalls);
+  for (let index = 1; index <= 128; index++) await call(news, {place:'Cache fixture ' + index});
+  const before = fetch.mock.callCount();
+  await call(news, first);
+  assert.ok(fetch.mock.callCount() > before);
+});
