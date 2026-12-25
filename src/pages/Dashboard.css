@@ -28,7 +28,6 @@
 .vm-sentiment{padding:16px;margin-bottom:16px}
 .vm-sentiment header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .vm-sentiment-title{display:flex;align-items:center;gap:10px;min-width:0}
-.vm-sentiment-title .solid-icon{width:36px;height:36px;border-radius:11px}
 .vm-sentiment h2{font-size:17px;font-weight:700;letter-spacing:-.2px;line-height:22px}
 .vm-sentiment-score{display:flex;align-items:baseline;flex:none;font-variant-numeric:tabular-nums}
 .vm-sentiment-score strong{font-size:40px;font-weight:700;letter-spacing:-1px;line-height:40px}
