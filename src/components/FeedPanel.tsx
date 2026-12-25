@@ -60,7 +60,6 @@ export default function FeedPanel({ items, region, isLoading, hasError, onRetry,
       {local.map(item => <Story item={item} key={item.id} />)}
       {other.length > 0 && <h3 className="vm-label">Broader coverage</h3>}
       {other.map(item => <Story item={item} key={item.id} />)}
-      <p className="vm-source">News for {region} via Currents, Google News, BBC and The Guardian. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>.</p>
     </section>
   );
 }

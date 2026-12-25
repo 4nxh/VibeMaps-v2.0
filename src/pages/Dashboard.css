@@ -28,7 +28,7 @@
 .vm-weather header,.vm-feed header{display:flex;justify-content:space-between;gap:12px}
 .vm-weather h1{font-size:28px;font-weight:700;letter-spacing:-.4px;margin:4px 0;overflow-wrap:anywhere}
 .vm-temp{display:flex;flex-direction:column;align-items:flex-end;font-size:48px;font-weight:300;line-height:56px}
-.vm-label,.vm-weather header p,.vm-readings,.vm-details dt,.vm-source{font-size:12px;color:var(--text2)}
+.vm-label,.vm-weather header p,.vm-readings,.vm-details dt{font-size:12px;color:var(--text2)}
 .vibe-label{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;color:#000}
 .vm-readings,.vm-details{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;text-align:left;margin-top:12px;position:relative;min-height:44px}
 .vm-readings strong,.vm-details dd{display:block;color:#fff;font-weight:500;font-variant-numeric:tabular-nums}.vm-readings>svg{position:absolute;right:0;top:0;transition:rotate .25s}
@@ -36,7 +36,6 @@
 .story{display:block}.story-image{aspect-ratio:16/9}.cover{width:100%;height:100%;object-fit:cover}
 .story-caption{padding:12px 14px}.story h3{font-size:15px;font-weight:600;line-height:20px;margin-top:4px;overflow-wrap:anywhere}
 .vm-message{padding:16px;color:var(--text2);display:grid;gap:8px}.vm-message button{color:var(--accent-blue);text-align:left;min-height:44px}
-.vm-source{padding:8px}
 .vm-controls{position:absolute;z-index:2;right:16px;bottom:32px;display:flex;flex-direction:column;border-radius:99px;overflow:hidden}
 .vm-controls button{width:44px;height:44px;display:grid;place-items:center}.vm-controls button+button{border-top:.5px solid rgba(84,84,88,.65)}
 .vm-map-status{position:absolute;z-index:2;top:130px;right:16px;border-radius:14px;padding:10px 14px;display:flex;gap:8px}

@@ -76,7 +76,9 @@ export default function CyberMap(props: Props) {
       instance = new mapboxgl.Map({
         accessToken: mapboxToken, container: container.current, style: streets,
         center: lngLat(callbacks.current.city.coordinates), zoom: 11, projection: 'mercator',
+        attributionControl: false,
       });
+      instance.addControl(new mapboxgl.AttributionControl({ compact: true }));
     } catch {
       setError('Map unavailable. Try a WebGL-enabled browser.');
       return;
