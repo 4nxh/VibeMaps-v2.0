@@ -285,7 +285,7 @@ const Dashboard: React.FC = () => {
       {locationError && <p role="alert" className="vm-search-error">{locationError}</p>}
       <AnimatePresence>{isSearchFocused && (searchQuery || cities.length > 0) && (
         <motion.div initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .97 }} transition={snappySpring}
-          className="absolute top-full left-0 right-0 mt-2 z-[100] overflow-hidden rounded-[20px] glass shadow-2xl">
+          className="absolute top-full left-0 right-0 mt-2 z-[100] overflow-hidden rounded-[20px] glass-surface vm-results shadow-2xl">
           <div className="max-h-[min(60dvh,380px)] overflow-y-auto custom-scrollbar py-1.5">
             {filteredCities.length > 0 && <>
               <p className="px-4 pt-2 pb-1 text-[12px] font-semibold text-white/50">Saved places</p>
