@@ -83,18 +83,7 @@ Headlines are cached for one hour and weather for thirty minutes. That keeps rep
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-    A[Search or tap a place] --> B[Mapbox map and pins]
-    A --> C[Regional news route]
-    A --> D[Weather route]
-    C --> E[Category and sentiment analysis]
-    E --> F[Vibe score and story split]
-    D --> G[Weather and AQI card]
-    B --> H[Dashboard]
-    F --> H
-    G --> H
-```
+![VibeMaps architecture diagram showing place search feeding the Mapbox map, regional news route and weather route, with sentiment analysis producing the vibe score for the dashboard](docs/images/architecture.png)
 
 The browser handles the map, search, saved places, filtering and visual score. Serverless routes handle news and weather requests, so provider credentials for news stay on the server and never reach the browser. Each upstream source can fail independently without taking the whole dashboard down. If one news provider is unavailable, the remaining providers can still fill the feed.
 
@@ -125,11 +114,11 @@ docs/
   images/                  Real screenshots used in this README
 src/
   components/
-    CyberMap.tsx           Map, pins and map controls
+    PlaceMap.tsx           Map, pins and map controls
     SentimentAnalyzerCard.tsx
     WeatherCard.tsx
     FeedPanel.tsx
-    GlobalRanking.tsx      Saved places view
+    SavedPlaces.tsx        Saved places view
   lib/
     sentiment.ts           Vibe score calculation
     vibes.ts               Categories, colours and landmarks

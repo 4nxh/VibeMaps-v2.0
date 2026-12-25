@@ -4,15 +4,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Drawer } from 'vaul';
 import { snappySpring } from '../lib/springs';
 import { MagnifyingGlass as Search, X, CircleNotch as Loader2, MapPin, NavigationArrow, MapTrifold, ListBullets } from '@phosphor-icons/react';
-import CyberMap from '../components/CyberMap';
+import PlaceMap from '../components/PlaceMap';
 import FeedPanel from '../components/FeedPanel';
 import { nearby, categories, colors, Landmark, VibeFilter } from '../lib/vibes';
 import { fetchWeatherData } from '../services/weatherApi';
 import './Dashboard.css';
-import GlobalRanking from '../components/GlobalRanking';
+import SavedPlaces from '../components/SavedPlaces';
 import WeatherCard from '../components/WeatherCard';
 import SentimentAnalyzerCard from '../components/SentimentAnalyzerCard';
-import { getInitialCityVibes, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
+import { defaultPlaces, refreshPlaceScore, placeFromSearch } from '../services/places';
 import { fetchNewsForState } from '../services/newsApi';
 import { resolveNewsPlace } from '../services/stateNews';
 import { CityVibe } from '../types/vibe';
@@ -41,26 +41,24 @@ interface GeocodingResult {
 }
 
 const Dashboard: React.FC = () => {
-  // Load cities from localStorage or use initial cities
   const [cities, setCities] = useState<CityVibe[]>(() => {
     const saved = localStorage.getItem('vibemaps-cities');
     const version = localStorage.getItem('vibemaps-version');
-    const currentVersion = '2.0'; // Increment this when default cities change
+    const currentVersion = '2.0';
     
-    // If version changed, reset to new defaults
     if (version !== currentVersion) {
       localStorage.setItem('vibemaps-version', currentVersion);
-      return getInitialCityVibes();
+      return defaultPlaces();
     }
     
     if (saved) {
       try {
         return JSON.parse(saved);
       } catch {
-        return getInitialCityVibes();
+        return defaultPlaces();
       }
     }
-    return getInitialCityVibes();
+    return defaultPlaces();
   });
   
   const [selectedCityId, setSelectedCityId] = useState<string>(() => {
@@ -69,7 +67,6 @@ const Dashboard: React.FC = () => {
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  // Embedded Mapbox token - no user input needed
   const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
   const [activeNav, setActiveNav] = useState<NavItem>('map');
   const [geocodingResults, setGeocodingResults] = useState<GeocodingResult[]>([]);
@@ -107,7 +104,7 @@ const Dashboard: React.FC = () => {
   // The experimental rankings change independently of network activity.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setCities(prev => prev.map(c => c.id === selectedCityId ? simulateCityUpdate(c) : c));
+      setCities(prev => prev.map(c => c.id === selectedCityId ? refreshPlaceScore(c) : c));
     }, 300_000);
     return () => window.clearInterval(timer);
   }, [selectedCityId]);
@@ -177,7 +174,7 @@ const Dashboard: React.FC = () => {
       !c.id.startsWith('mapbox-') && c.name.toLowerCase() === name.toLowerCase() && c.state === state
     ));
     if (!existing) {
-      const city = generateVibeForLocation(name, coordinates, state);
+      const city = placeFromSearch(name, coordinates, state);
       setCities(prev => [...prev, { ...city, id }]);
     }
     handleSelectCity(existing?.id ?? id);
@@ -341,12 +338,12 @@ const Dashboard: React.FC = () => {
     <SentimentAnalyzerCard items={feed} location={selectedCity.name} region={place.label} isLoading={isUpdating} />
     <FeedPanel items={visible} region={place.label} isLoading={isUpdating} hasError={isError}
       onRetry={() => refetch()} onClear={activeVibe === 'All' ? undefined : () => setActiveVibe('All')}/>
-  </> : <GlobalRanking cities={cities} onCitySelect={handleSelectCity} selectedCityId={selectedCity.id} onRemoveCity={handleRemoveCity}/>;
+  </> : <SavedPlaces cities={cities} onCitySelect={handleSelectCity} selectedCityId={selectedCity.id} onRemoveCity={handleRemoveCity}/>;
 
   return (
     <div className="vm-workspace" ref={workspace}>
       <main className="vm-map" aria-label="Vibe map">
-        <CyberMap cities={cities} city={selectedCity} category={popular} selected={inspected} points={points}
+        <PlaceMap cities={cities} city={selectedCity} category={popular} selected={inspected} points={points}
           temperature={weather?.current.temp_c} onSelectCity={handleSelectCity} onInspect={point => {
             inspect(point); setActiveNav('map'); setActiveVibe('All');
           }} mapboxToken={mapboxToken} onMapClick={selectLocation} recenter={recenter}/>

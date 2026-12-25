@@ -44,7 +44,7 @@ function tintStreets(map: mapboxgl.Map) {
 
 type Pin = { id: string; el: HTMLButtonElement; point: Landmark; active: boolean; label: string };
 
-export default function CyberMap(props: Props) {
+export default function PlaceMap(props: Props) {
   const { city, cities, points, selected, temperature, category, mapboxToken, recenter } = props;
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<mapboxgl.Map>();

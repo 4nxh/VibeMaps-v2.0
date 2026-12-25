@@ -4,7 +4,7 @@ import { CityVibe } from '../types/vibe';
 
 interface Props { cities: CityVibe[]; onCitySelect: (id: string) => void; selectedCityId: string; onRemoveCity?: (id: string) => void; }
 
-const GlobalRanking: React.FC<Props> = ({ cities, onCitySelect, selectedCityId, onRemoveCity }) => {
+const SavedPlaces: React.FC<Props> = ({ cities, onCitySelect, selectedCityId, onRemoveCity }) => {
   const [editMode, setEditMode] = useState(false);
   const ranked = useMemo(() => [...cities].sort((a, b) => b.vibeScore - a.vibeScore), [cities]);
   return (
@@ -35,4 +35,4 @@ const GlobalRanking: React.FC<Props> = ({ cities, onCitySelect, selectedCityId, 
     </section>
   );
 };
-export default GlobalRanking;
+export default SavedPlaces;
