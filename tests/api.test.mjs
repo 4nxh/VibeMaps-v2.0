@@ -131,3 +131,15 @@ test('Unavailable landmark forecasts return an error', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response(null, {status: 503}));
   assert.equal((await call(temperatures, {points:'1,2'})).code, 502);
 });
+
+test('Maharashtra includes Pune stories with publisher enclosures and excludes partial words', async t => {
+  const rss = item('Pune library opens', '2026-03-12', 'library').replace('</item>',
+    '<enclosure type="image/jpeg" url="https://example.org/library.jpg?width=80&amp;height=60"/></item>') +
+    item('Prune and punnet harvest', '2026-03-13', 'harvest');
+  t.mock.method(globalThis, 'fetch', async url => new Response(url.includes('google') ? rss : ''));
+  const {data} = await call(news, {place:'Maharashtra India', country:'India'});
+  assert.deepEqual(data.articles.map(a => [a.title, a.broaderCoverage, a.urlToImage]), [
+    ['Pune library opens', false, 'https://example.org/library.jpg?width=80&height=60'],
+    ['Prune and punnet harvest', true, null],
+  ]);
+});

@@ -1,6 +1,8 @@
 // Server-side news merge: Currents (key only here, Authorization header)
 // + Google News RSS (India edition, state query) + BBC India RSS
 // + Guardian India RSS. No X/Reddit scraping. Each source fails gracefully.
+import { CITY_TO_STATE } from '../src/lib/indianCities.js';
+
 const STATES = new Set([
   'andhra pradesh','arunachal pradesh','assam','bihar','chhattisgarh','goa',
   'gujarat','haryana','himachal pradesh','jharkhand','karnataka','kerala',
@@ -34,17 +36,28 @@ function parseRss(xml, provider, fallbackSource){
       const cut = headline.lastIndexOf(' - ');
       if(cut > 20){ if(!source || source===fallbackSource) source = headline.slice(cut+3).trim(); headline = headline.slice(0,cut).trim(); }
     }
-    const img = item.match(/<media:(?:thumbnail|content)[^>]+url=["']([^"']+)["']/i);
+    const photo = rssPhoto(item);
     const date = tag(item,'pubDate') || tag(item,'dc:date');
     const published = date && !isNaN(Date.parse(date)) ? new Date(date).toISOString() : new Date().toISOString();
     return {
       source:{id:null,name:source||fallbackSource}, provider,
       author:source||fallbackSource, title:headline,
       description:tag(item,'description')||null, url,
-      urlToImage:img?decode(img[1]):null, publishedAt:published,
+      urlToImage:photo, publishedAt:published,
       content:tag(item,'description')||null,
     };
   }).filter(a=>a.title && a.url);
+}
+function rssPhoto(item) {
+  for (const [element, kind, attributes] of item.matchAll(/<(media:thumbnail|media:content|enclosure)\b([^>]*)>/gi)) {
+    const attrs = Object.fromEntries(Array.from(attributes.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g),
+      ([, name, , value]) => [name.toLowerCase(), value]));
+    if (kind.toLowerCase() === 'enclosure' && !/^image\//i.test(attrs.type || '')) continue;
+    if (attrs.type && !/^image\//i.test(attrs.type)) continue;
+    if (attrs.medium && attrs.medium.toLowerCase() !== 'image') continue;
+    if (attrs.url) return decode(attrs.url);
+  }
+  return null;
 }
 async function fetchRss(url, provider, fallbackSource){
   let r = await fetch(url,{headers:{'User-Agent':UA,Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(10000)});
@@ -124,8 +137,19 @@ export default async function handler(req,res){
     if(seenT.has(t)||seenU.has(u)) return false;
     seenT.add(t); seenU.add(u); return true;
   });
-  const needle = requestedState.toLowerCase();
-  const relevance = a => (a.title+' '+(a.description||'')).toLowerCase().includes(needle) ? 1 : 0;
+  const words = value => ' ' + value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+  const region = requestedState.toLowerCase();
+  const names = [region];
+  if (country.toLowerCase() === 'india') {
+    for (const [city, state] of Object.entries(CITY_TO_STATE)) {
+      if (state.toLowerCase() === region) names.push(city);
+    }
+  }
+  const needles = names.map(words);
+  const relevance = article => {
+    const content = words(article.title + ' ' + (article.description || ''));
+    return Number(needles.some(name => content.includes(name)));
+  };
   merged.sort((a,b)=> relevance(b)-relevance(a) || (Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
   const articles = merged.slice(0,20).map(a => ({ ...a, broaderCoverage: !relevance(a) }));
   const body = {status:'ok',state:requestedState,requestedState,place:requestedState,country,query,articles,
