@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { Compass, Layers, Loader2, Minus, Plus } from 'lucide-react';
+import { Compass, Stack as Layers, CircleNotch as Loader2, Minus, Plus } from '@phosphor-icons/react';
+import { createPortal } from 'react-dom';
+import { motion } from 'framer-motion';
+import { bouncySpring } from '../lib/springs';
+import { categoryIcons } from '../lib/icons';
 import { useQuery } from '@tanstack/react-query';
 import { colors, Landmark } from '../lib/vibes';
 import type { CityVibe, NewsCategory } from '../types/vibe';
@@ -38,6 +42,8 @@ function tintStreets(map: mapboxgl.Map) {
   }
 }
 
+type Pin = { id: string; el: HTMLButtonElement; point: Landmark; active: boolean; label: string };
+
 export default function CyberMap(props: Props) {
   const { city, cities, points, selected, temperature, category, mapboxToken, recenter } = props;
   const container = useRef<HTMLDivElement>(null);
@@ -47,6 +53,8 @@ export default function CyberMap(props: Props) {
   const [aerial, setAerial] = useState(false);
   const callbacks = useRef(props);
   const request = useRef<AbortController>();
+  const store = useRef(new Map<string, {marker: mapboxgl.Marker; el: HTMLButtonElement}>());
+  const [pins, setPins] = useState<Pin[]>([]);
   useEffect(() => { callbacks.current = props; });
   const coords = points.map(p => p.coordinates.join(',')).join(';');
   const {data: readings} = useQuery<(number | null)[]>({
@@ -102,6 +110,8 @@ export default function CyberMap(props: Props) {
 
     return () => {
       request.current?.abort();
+      store.current.clear();
+      setPins([]);
       instance.remove();
     };
   }, [mapboxToken]);
@@ -116,14 +126,16 @@ export default function CyberMap(props: Props) {
       if (!element.clientHeight || !element.clientWidth) return;
       map.resize();
       const small = element.clientHeight < 530;
-      const padding = {top:small ? 122 : 162, bottom:small ? 60 : 90, left:54, right:76};
+      const wide = matchMedia('(min-width: 768px)').matches;
+      const padding = wide ? {top:130, bottom:80, left:450, right:90}
+        : {top:130, bottom:Math.round(element.clientHeight * .34), left:40, right:70};
       if (points.length && element.clientHeight > 230) {
         const bounds = new mapboxgl.LngLatBounds();
         points.forEach(p => bounds.extend(lngLat(p.coordinates)));
         bounds.extend(lngLat(city.coordinates));
         map.fitBounds(bounds, {padding, maxZoom:14, duration, retainPadding:false});
       } else {
-        map.flyTo({center:lngLat(city.coordinates), zoom:11, duration});
+        map.flyTo({center:lngLat(city.coordinates), zoom:11, duration, offset:[(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2]});
       }
     };
     fit(650);
@@ -141,34 +153,28 @@ export default function CyberMap(props: Props) {
 
   useEffect(() => {
     if (!map) return;
-    const markers: mapboxgl.Marker[] = [];
+    const next: Pin[] = [];
     const add = (point: Landmark, active: boolean, temp: number | null | undefined, click: () => void) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.setAttribute('role', 'button');
-      button.className = 'vm-pin';
-      button.setAttribute('aria-pressed', String(active));
-      button.setAttribute('aria-label', point.name + ' · ' + point.category);
-      button.title = point.name + ' · ' + point.category;
-      const icon = document.createElement('span');
-      icon.className = 'vm-tile';
-      icon.style.background = colors[point.category];
-      const image = document.createElement('img');
-      image.src = point.category === 'General' ? '/vibes/map.svg' : `/vibes/${point.category}.svg`;
-      image.alt = '';
-      icon.append(image);
-      const label = document.createElement('span');
-      label.className = 'vm-pin-label';
-      label.textContent = point.name + (temp == null ? '' : ` · ${Math.round(temp)}°`);
-      button.append(icon, label);
-      button.onclick = e => {
+      const id = point.name + '|' + point.coordinates.join(',');
+      let item = store.current.get(id);
+      if (!item) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'vm-pin';
+        item = {el, marker: new mapboxgl.Marker({element:el}).setLngLat(lngLat(point.coordinates)).addTo(map)};
+        store.current.set(id, item);
+      }
+      const {el} = item;
+      el.setAttribute('aria-pressed', String(active));
+      el.setAttribute('aria-label', point.name + ', ' + point.category);
+      el.onclick = e => {
         e.stopPropagation();
         request.current?.abort();
         setFinding(false);
         setError('');
         click();
       };
-      markers.push(new mapboxgl.Marker({element:button}).setLngLat(lngLat(point.coordinates)).addTo(map));
+      next.push({id, el, point, active, label: point.name + (temp == null ? '' : ` ${Math.round(temp)}°`)});
     };
     const main = {name:city.name, coordinates:city.coordinates, category};
     const selectCity = () => callbacks.current.onSelectCity(city.id);
@@ -181,11 +187,21 @@ export default function CyberMap(props: Props) {
     cities.filter(c => c.id !== city.id).forEach(c => {
       add({ ...c, category:'General' }, false, null, () => callbacks.current.onSelectCity(c.id));
     });
+    const keep = new Set(next.map(p => p.id));
+    store.current.forEach((item, id) => {
+      if (!keep.has(id)) { item.marker.remove(); store.current.delete(id); }
+    });
+    setPins(next);
+  }, [map, cities, city, selected, category, temperature, points, readings]);
 
+  useEffect(() => {
+    if (!map) return;
     // Keep the selected place first when pins collide at low zoom.
     const arrange = () => {
       const placed: {x:number; y:number; width:number}[] = [];
-      for (const marker of markers) {
+      for (const pin of pins) {
+        const marker = store.current.get(pin.id)?.marker;
+        if (!marker) continue;
         const {x, y} = map.project(marker.getLngLat());
         const node = marker.getElement();
         const width = node.lastElementChild?.clientWidth || 44;
@@ -199,20 +215,27 @@ export default function CyberMap(props: Props) {
     };
     arrange();
     map.on('moveend', arrange);
-    return () => {
-      map.off('moveend', arrange);
-      markers.forEach(marker => marker.remove());
-    };
-  }, [map, cities, city, selected, category, temperature, points, readings]);
+    return () => { map.off('moveend', arrange); };
+  }, [map, pins]);
 
   return <>
     <div ref={container} className="vm-canvas" />
+    {pins.map(({id, el, point, active, label}) => {
+      const I = categoryIcons[point.category];
+      return createPortal(<>
+        <motion.span className="vm-dot" style={{background:colors[point.category]}} initial={{scale:0}}
+          animate={{scale: active ? 1.4 : 1}} whileTap={{scale:.96}} transition={bouncySpring}>
+          <I size={18} weight="fill" color={point.category === 'Business' ? '#000' : '#fff'}/>
+        </motion.span>
+        <span className="vm-pin-label" style={active ? {top:'calc(100% + 8px)'} : undefined}>{label}</span>
+      </>, el, id);
+    })}
     {map && <div className="vm-controls">
-      <button className="vm-tile" aria-label={aerial ? 'Show map' : 'Show satellite'} aria-pressed={aerial}
+      <button aria-label={aerial ? 'Show map' : 'Show satellite'} aria-pressed={aerial}
         onClick={() => { map.setStyle(aerial ? streets : satellite); setAerial(!aerial); }}><Layers size={18}/></button>
-      <button className="vm-tile" aria-label="Reset bearing" onClick={() => map.resetNorthPitch()}><Compass size={18}/></button>
-      <button className="vm-tile mapboxgl-ctrl-zoom-in" aria-label="Zoom in" onClick={() => map.zoomIn()}><Plus size={20}/></button>
-      <button className="vm-tile" aria-label="Zoom out" onClick={() => map.zoomOut()}><Minus size={20}/></button>
+      <button aria-label="Reset bearing" onClick={() => map.resetNorthPitch()}><Compass size={18}/></button>
+      <button className="mapboxgl-ctrl-zoom-in" aria-label="Zoom in" onClick={() => map.zoomIn()}><Plus size={20}/></button>
+      <button aria-label="Zoom out" onClick={() => map.zoomOut()}><Minus size={20}/></button>
     </div>}
     {(finding || error || !mapboxToken) && <div role="status" className="vm-map-status">
       {finding ? <Loader2 className="animate-spin" size={16}/> : error || 'Map access is not configured.'}

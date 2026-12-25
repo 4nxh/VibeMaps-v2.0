@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { ChevronDown, Loader2 } from 'lucide-react';
+import { CaretDown as ChevronDown, CircleNotch as Loader2 } from '@phosphor-icons/react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { snappySpring } from '../lib/springs';
+import { WeatherIcon } from '../lib/icons';
 import { colors } from '../lib/vibes';
 import type { NewsCategory } from '../types/vibe';
 import type { WeatherData } from '../services/weatherApi';
-import { getWeatherIcon } from '../services/weatherIconMapper';
 
 interface Props {
   name: string;
@@ -25,8 +27,6 @@ export default function WeatherCard({ name, region, category, weather, pending, 
     : aqi <= 300 ? ['Very unhealthy', '#d899ff']
     : ['Hazardous', '#ff7190'];
   const current = weather?.current;
-  const icon = current?.condition.code === 1000 ? (current.is_day ? 'sun' : 'moon')
-    : current?.condition.code === 1003 && current.is_day ? 'cloud-sun' : null;
   return (
     <section className="vm-weather" aria-label="Weather">
       <header>
@@ -42,21 +42,21 @@ export default function WeatherCard({ name, region, category, weather, pending, 
               : ` · Feels like ${Math.round(current.feelslike_c)}°`}</p>}
         </div>
         {current && <div className="vm-temp">
-          <div className="vm-tile"><img width="40" height="40" src={icon ? `/vibes/${icon}.svg` : getWeatherIcon(current.condition.code, current.is_day === 1)} alt="" /></div>
+          <WeatherIcon code={current.condition.code} day={current.is_day === 1} />
           <span title="Degrees Celsius" aria-label={`${Math.round(current.temp_c)} degrees Celsius`}>{Math.round(current.temp_c)}°</span>
         </div>}
       </header>
       {current ? <>
         <button type="button" className="vm-readings" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span>Air Quality (AQI)
-            <strong className="vm-mono" style={{color:quality?.[1]}}>{quality ? `${Math.round(aqi)} · ${quality[0]}` : 'AQI unavailable here.'}</strong>
+            <strong style={{color:quality?.[1]}}>{quality ? `${Math.round(aqi)} · ${quality[0]}` : 'AQI unavailable here.'}</strong>
           </span>
           <span>Wind &amp; Humidity
             <strong>{Math.round(current.wind_kph)} km/h {current.wind_dir} · {current.humidity}%</strong>
           </span>
           <ChevronDown size={14} className={open ? 'rotate-180' : ''}/>
         </button>
-        {open && <dl className="vm-details">
+        <AnimatePresence initial={false}>{open && <motion.div className="overflow-hidden" initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={snappySpring}><dl className="vm-details">
           {Object.entries({
             'Feels like': Math.round(current.feelslike_c) + '°C',
             'PM2.5': weather.air_quality?.pm2_5 == null ? '—' : Math.round(weather.air_quality.pm2_5) + ' µg/m³',
@@ -65,7 +65,7 @@ export default function WeatherCard({ name, region, category, weather, pending, 
             'UV index': current.uv ?? '—',
             'Cloud cover': current.cloud + '%'
           }).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-        </dl>}
+        </dl></motion.div>}</AnimatePresence>
       </> : pending ? <Loader2 className="animate-spin" aria-label="Loading weather" /> :
         <div className="vm-message">Weather unavailable<button onClick={onRetry}>Retry</button></div>}
     </section>

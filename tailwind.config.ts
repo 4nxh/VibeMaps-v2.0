@@ -15,7 +15,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', 'Helvetica', 'Arial', 'system-ui', 'sans-serif'],
+        sans: ['-apple-system','BlinkMacSystemFont','Inter Variable','system-ui','sans-serif'],
         mono: ['JetBrains Mono', 'SF Mono', 'Monaco', 'Menlo', 'monospace'],
       },
       colors: {
