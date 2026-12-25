@@ -215,6 +215,17 @@ const Dashboard: React.FC = () => {
     localStorage.setItem('vibemaps-selected-city', selectedCityId);
   }, [selectedCityId]);
 
+  // The sheet is non-modal, so keep the map and controls visible to screen readers.
+  const workspace = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = workspace.current!;
+    const clear = () => { if (el.hasAttribute('aria-hidden')) el.removeAttribute('aria-hidden'); };
+    const observer = new MutationObserver(clear);
+    observer.observe(el, {attributeFilter:['aria-hidden']});
+    const timer = window.setTimeout(clear, 100);
+    return () => { observer.disconnect(); window.clearTimeout(timer); };
+  }, [phone]);
+
   const goNav = (id: NavItem) => {
     setActiveNav(id);
     setIsSearchFocused(false);
@@ -255,7 +266,7 @@ const Dashboard: React.FC = () => {
     <div ref={searchRef} className="vm-search" role="search">
       <div className="vm-search-field">
         {isSearching ? <Loader2 size={19} className="animate-spin"/> : <Search size={19} weight="bold"/>}
-        <input type="search" placeholder="Search neighborhood, street, or place…" aria-label="Search places"
+        <input type="search" placeholder="Search places" aria-label="Search places"
           value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setIsSearchFocused(true); }}
           onFocus={() => { setIsSearchFocused(true); setLocationError(''); }}
           onClick={() => setIsSearchFocused(true)}
@@ -332,7 +343,7 @@ const Dashboard: React.FC = () => {
   </> : <GlobalRanking cities={cities} onCitySelect={handleSelectCity} selectedCityId={selectedCity.id} onRemoveCity={handleRemoveCity}/>;
 
   return (
-    <div className="vm-workspace">
+    <div className="vm-workspace" ref={workspace}>
       <main className="vm-map" aria-label="Vibe map">
         <CyberMap cities={cities} city={selectedCity} category={popular} selected={inspected} points={points}
           temperature={weather?.current.temp_c} onSelectCity={handleSelectCity} onInspect={point => {
