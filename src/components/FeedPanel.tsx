@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, Newspaper } from 'lucide-react';
+import { CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { colors } from '../lib/vibes';
 import type { FeedItem } from '../types/vibe';
 
@@ -18,16 +18,11 @@ function Story({ item }: { item: FeedItem }) {
   const color = colors[category];
   return (
     <a className="story" href={item.url} target="_blank" rel="noopener noreferrer">
-      <div className="story-image" style={{ backgroundColor: color }}>
-        {item.imageUrl && !failed
-          ? <img className="cover" loading="lazy" referrerPolicy="no-referrer" src={item.imageUrl} alt="" onError={() => setFailed(true)} />
-          : <div className="story-art" aria-hidden="true">
-              {category === 'General' ? <Newspaper size={58} /> : <img width="76" src={`/vibes/${category}.svg`} alt="" />}
-            </div>}
-        <span className="vibe-label" style={{background:color}}>{category}</span>
-      </div>
+      {item.imageUrl && !failed && <div className="story-image">
+        <img className="cover" loading="lazy" referrerPolicy="no-referrer" src={item.imageUrl} alt="" onError={() => setFailed(true)} />
+      </div>}
       <div className="story-caption">
-        <p className="vm-label">{[item.author || item.provider, age(item.timestamp)].filter(Boolean).join(' · ')}</p>
+        <p className="vm-label"><i style={{background:color}}/>{[category, item.author || item.provider, age(item.timestamp)].filter(Boolean).join(', ')}</p>
         <h3>{item.content}</h3>
       </div>
     </a>
@@ -53,7 +48,7 @@ export default function FeedPanel({ items, region, isLoading, hasError, onRetry,
     <section className="vm-feed" aria-label="News">
       <header>
         <h2>Local Vibe News</h2>
-        <span className="vm-mono" aria-live="polite">{isLoading ? <Loader2 size={16} className="animate-spin" /> :
+        <span className="vm-label" aria-live="polite">{isLoading ? <Loader2 size={16} className="animate-spin" /> :
           `${items.length} ${items.length === 1 ? 'story' : 'stories'}`}</span>
       </header>
       {hasError && <div role="alert" className="vm-message">
