@@ -59,10 +59,10 @@ export default function WeatherCard({ name, region, category, weather, pending, 
         <AnimatePresence initial={false}>{open && <motion.div className="overflow-hidden" initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={snappySpring}><dl className="vm-details">
           {Object.entries({
             'Feels like': Math.round(current.feelslike_c) + '°C',
-            'PM2.5': weather.air_quality?.pm2_5 == null ? '—' : Math.round(weather.air_quality.pm2_5) + ' µg/m³',
-            Visibility: current.vis_km == null ? '—' : current.vis_km + ' km',
+            'PM2.5': weather.air_quality?.pm2_5 == null ? '-' : Math.round(weather.air_quality.pm2_5) + ' µg/m³',
+            Visibility: current.vis_km == null ? '-' : current.vis_km + ' km',
             Pressure: current.pressure_mb + ' mb',
-            'UV index': current.uv ?? '—',
+            'UV index': current.uv ?? '-',
             'Cloud cover': current.cloud + '%'
           }).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl></motion.div>}</AnimatePresence>

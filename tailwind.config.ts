@@ -62,21 +62,6 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
-        // Cyberpunk colors
-        neon: {
-          green: "hsl(var(--neon-green))",
-          red: "hsl(var(--neon-red))",
-          blue: "hsl(var(--neon-blue))",
-          orange: "hsl(var(--neon-orange))",
-        },
-        cyber: {
-          dark: "hsl(var(--cyber-dark))",
-          darker: "hsl(var(--cyber-darker))",
-          surface: "hsl(var(--cyber-surface))",
-          border: "hsl(var(--cyber-border))",
-          text: "hsl(var(--cyber-text))",
-          muted: "hsl(var(--cyber-text-muted))",
-        },
       },
       borderRadius: {
         lg: "var(--radius)",
