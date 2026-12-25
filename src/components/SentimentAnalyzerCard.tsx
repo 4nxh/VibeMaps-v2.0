@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CircleNotch as Loader2, Pulse } from '@phosphor-icons/react';
+import { CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { analyzeLocationSentiment } from '../lib/sentiment';
 import { colors } from '../lib/vibes';
 import type { FeedItem } from '../types/vibe';
@@ -19,9 +19,6 @@ export default function SentimentAnalyzerCard({ items, location, region, isLoadi
     <section className="vm-sentiment" aria-label={`Sentiment analyzer for ${location}`}>
       <header>
         <div className="vm-sentiment-title">
-          <span className="solid-icon" style={{ background: analysis?.color || '#0a84ff' }}>
-            <Pulse size={18} weight="bold" />
-          </span>
           <div className="min-w-0">
             <h2>Sentiment Analyzer</h2>
             <p className="vm-label truncate" title={`${location}, ${region}`}>{location} · {region}</p>
