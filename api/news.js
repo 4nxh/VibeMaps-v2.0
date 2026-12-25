@@ -142,11 +142,19 @@ export default async function handler(req,res){
     return res.status(502).json({status:'error', error:'News providers unavailable'});
   }
   // Dedupe by normalized title or URL, keep first (Currents, then Google, BBC, Guardian)
-  const seenT=new Set(), seenU=new Set();
+  const seenT=new Set(), seenU=new Set(), byUrl=new Map();
   merged = merged.filter(a=>{
     const t=normTitle(a.title), u=normUrl(a.url);
-    if(seenT.has(t)||seenU.has(u)) return false;
-    seenT.add(t); seenU.add(u); return true;
+    const previous = byUrl.get(a.url);
+    if (previous) {
+      previous.urlToImage ??= a.urlToImage;
+      return false;
+    }
+    if (seenT.has(t) || seenU.has(u)) return false;
+    seenT.add(t);
+    seenU.add(u);
+    byUrl.set(a.url, a);
+    return true;
   });
   const words = value => ' ' + value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
   const region = requestedState.toLowerCase();

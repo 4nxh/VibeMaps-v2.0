@@ -153,6 +153,15 @@ test('Only web article links and HTTPS publisher photos reach news clients', asy
   assert.deepEqual(data.articles.map(a => [a.url, a.urlToImage]), [['https://example.org/valid', null]]);
 });
 
+test('A second feed can supply the photo for the same article URL', async t => {
+  const story = item('Bhopal library opens', '2026-03-12', 'library-opening');
+  t.mock.method(globalThis, 'fetch', async url => new Response(url.includes('google') ? story :
+    story.replace('</item>', '<media:thumbnail url="https://example.org/photo.jpg"/></item>')));
+  const {data} = await call(news, {place:'Madhya Pradesh India',country:'India'});
+  assert.equal(data.articles.length, 1);
+  assert.equal(data.articles[0].urlToImage, 'https://example.org/photo.jpg');
+});
+
 test('Frequently reused results are cached and the oldest entry is eventually evicted', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(item('Regional news','2026-03-12','news')));
   const first = {place:'Cache fixture 0'};
