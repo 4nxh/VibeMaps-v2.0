@@ -23,8 +23,30 @@
 /* No backdrop blur on the sheet: iOS paints it as an empty layer above the transformed sheet. */
 .vm-sheet{position:fixed;z-index:50;inset:auto 0 0;height:100%;max-height:97%;border-radius:32px 32px 0 0;padding:8px 12px;outline:none;color:#fff;background:rgba(28,28,30,.94);backdrop-filter:none;-webkit-backdrop-filter:none}
 .vm-sheet .vm-scroll{flex:none;padding-bottom:16px;margin-top:10px}
-.vm-weather,.story,.vm-message,.vm-places{background:var(--s1);border-radius:16px;overflow:hidden}
+.vm-weather,.vm-sentiment,.story,.vm-message,.vm-places{background:var(--s1);border-radius:16px;overflow:hidden}
 .vm-weather{padding:16px;margin-bottom:16px}
+.vm-sentiment{padding:16px;margin-bottom:16px}
+.vm-sentiment header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.vm-sentiment-title{display:flex;align-items:center;gap:10px;min-width:0}
+.vm-sentiment-title .solid-icon{width:36px;height:36px;border-radius:11px}
+.vm-sentiment h2{font-size:17px;font-weight:700;letter-spacing:-.2px;line-height:22px}
+.vm-sentiment-score{display:flex;align-items:baseline;flex:none;font-variant-numeric:tabular-nums}
+.vm-sentiment-score strong{font-size:40px;font-weight:700;letter-spacing:-1px;line-height:40px}
+.vm-sentiment-score span{font-size:13px;font-weight:600;color:var(--text2)}
+.vm-sentiment-summary{display:flex;align-items:center;gap:8px;margin-top:14px}
+.vm-sentiment-meter{position:relative;height:8px;margin-top:12px;border-radius:99px;background:linear-gradient(90deg,#ff453a 0%,#ff9f0a 32%,#ffd60a 50%,#30d158 78%,#64d2ff 100%)}
+.vm-sentiment-meter i{position:absolute;top:50%;width:18px;height:18px;border-radius:99px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);translate:-50% -50%}
+.vm-sentiment-scale{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text2)}
+.vm-sentiment-split{display:flex;height:8px;margin-top:16px;overflow:hidden;border-radius:99px;background:var(--s2)}
+.vm-sentiment-split i{display:block;height:100%}
+.vm-sentiment-split .is-positive{background:#30d158}.vm-sentiment-split .is-neutral{background:#8e8e93}.vm-sentiment-split .is-negative{background:#ff453a}
+.vm-sentiment-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:9px;font-size:12px;color:var(--text2)}
+.vm-sentiment-legend span{display:flex;align-items:center;gap:5px}.vm-sentiment-legend i,.vm-sentiment-details i{width:8px;height:8px;border-radius:99px;display:inline-block}
+.vm-sentiment-legend strong{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+.vm-sentiment-details{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;font-size:12px;color:var(--text2)}
+.vm-sentiment-details strong{display:flex;align-items:center;gap:6px;margin-top:2px;color:#fff;font-size:14px;font-weight:600}
+.vm-sentiment-note{margin-top:12px;font-size:12px;line-height:17px;color:var(--text2)}
+.vm-sentiment-empty{display:flex;align-items:center;gap:8px;margin-top:14px;color:var(--text2);font-size:14px}
 .vm-weather header,.vm-feed header{display:flex;justify-content:space-between;gap:12px}
 .vm-weather h1{font-size:28px;font-weight:700;letter-spacing:-.4px;margin:4px 0;overflow-wrap:anywhere}
 .vm-temp{display:flex;flex-direction:column;align-items:flex-end;font-size:48px;font-weight:300;line-height:56px}

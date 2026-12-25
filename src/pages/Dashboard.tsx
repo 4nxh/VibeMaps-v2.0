@@ -11,6 +11,7 @@ import { fetchWeatherData } from '../services/weatherApi';
 import './Dashboard.css';
 import GlobalRanking from '../components/GlobalRanking';
 import WeatherCard from '../components/WeatherCard';
+import SentimentAnalyzerCard from '../components/SentimentAnalyzerCard';
 import { getInitialCityVibes, simulateCityUpdate, generateVibeForLocation } from '../services/mockData';
 import { fetchNewsForState } from '../services/newsApi';
 import { resolveNewsPlace } from '../services/stateNews';
@@ -291,7 +292,6 @@ const Dashboard: React.FC = () => {
               <p className="px-4 pt-2 pb-1 text-[12px] font-semibold text-white/50">Saved places</p>
               {filteredCities.map(city => (
                 <button key={city.id} onClick={() => handleSelectCity(city.id)} className="press w-full h-14 px-4 text-left flex items-center gap-3 hover:bg-white/[.06]">
-                  <span className="solid-icon w-9 h-9 !rounded-[11px]" style={{ background: '#30d158' }}><MapPin size={17} weight="fill" /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] leading-5 font-semibold truncate">{city.name}</span>
                     <span className="block text-[12px] leading-4 text-white/50 truncate">{city.state || ''}</span>
@@ -338,6 +338,7 @@ const Dashboard: React.FC = () => {
   const content = activeNav === 'map' ? <>
     <WeatherCard name={target.name} region={inspected ? selectedCity.name : place.label === selectedCity.name ? place.country : place.label}
       category={inspected?.category || popular} weather={weather} pending={isPending} onRetry={() => retryWeather()} />
+    <SentimentAnalyzerCard items={feed} location={selectedCity.name} region={place.label} isLoading={isUpdating} />
     <FeedPanel items={visible} region={place.label} isLoading={isUpdating} hasError={isError}
       onRetry={() => refetch()} onClear={activeVibe === 'All' ? undefined : () => setActiveVibe('All')}/>
   </> : <GlobalRanking cities={cities} onCitySelect={handleSelectCity} selectedCityId={selectedCity.id} onRemoveCity={handleRemoveCity}/>;
