@@ -176,3 +176,45 @@
   .vm-weather h1 { font-size: 23px; line-height: 28px }
   .vm-temp { font-size: 38px; line-height: 40px }
 }
+
+.vm-map-body { position: absolute; inset: 0 }
+.vm-map-toggle {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+  padding: 0 12px; color: #c9dbfa; border: 1px solid var(--line);
+  border-radius: 12px; background: #16223e; pointer-events: auto;
+}
+.vm-local-empty { color: var(--muted); padding: 8px 4px }
+.vm-workspace[data-phone=true][data-view=map] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 112px minmax(0, 1fr) auto;
+  transition: grid-template-rows 200ms ease-out;
+}
+.vm-workspace[data-phone=true][data-expanded=true][data-view=map] {
+  grid-template-rows: min(54dvh, 430px) minmax(0, 1fr) auto;
+}
+.vm-workspace[data-phone=true][data-view=map] .vm-rail { grid-row: 3; grid-column: 1 }
+.vm-workspace[data-phone=true][data-view=map] .vm-map { z-index: 3 }
+.vm-workspace[data-phone=true][data-view=map] .vm-sidebar {
+  display: block; padding: 16px; margin: 0; border-radius: 0;
+  border-top: 1px solid var(--line); background: #0c1425;
+}
+.vm-workspace[data-phone=true] .vm-sidebar::before { display: none }
+.vm-workspace[data-phone=true] .vm-feed { gap: 0; margin-bottom: 24px }
+.vm-workspace[data-phone=true] .vm-feed header { padding: 2px 0 12px; margin: 0 }
+.vm-workspace[data-phone=true] .vm-feed h2 { font-size: 24px; line-height: 1.15; overflow-wrap: anywhere }
+.vm-workspace[data-phone=true] .vm-feed h3.vm-label { padding: 20px 0 6px }
+.vm-workspace[data-phone=true] .story {
+  display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 14px 0; border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; background: transparent;
+}
+.vm-workspace[data-phone=true] .story-caption { padding: 0; min-width: 0 }
+.vm-workspace[data-phone=true] .story-caption h3 { font-size: 16px; line-height: 1.35 }
+.vm-workspace[data-phone=true] .story-image { width: 76px; height: 64px; flex: none; border-radius: 8px }
+.vm-workspace[data-phone=true] .story[data-photo=false] .story-image,
+.vm-workspace[data-phone=true] .story-image .vibe-label { display: none }
+.vm-workspace[data-phone=true] .vm-controls { flex-direction: row; bottom: 8px }
+@media (prefers-reduced-motion: no-preference) {
+  .vm-workspace[data-phone=true] .vm-feed { animation: vm-region-enter 160ms ease-out }
+  @keyframes vm-region-enter { from { opacity: .5; transform: translateY(3px) } to { opacity: 1; transform: none } }
+}

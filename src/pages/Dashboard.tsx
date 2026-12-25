@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, X, Loader2, MapPin, ArrowLeft, Bell, Settings } from 'lucide-react';
+import { Search, X, Loader2, MapPin, Map as MapIcon, ArrowLeft, Bell, Settings } from 'lucide-react';
 import CyberMap from '../components/CyberMap';
 import FeedPanel from '../components/FeedPanel';
 import { nearby, categories, colors, Landmark, VibeFilter } from '../lib/vibes';
@@ -17,6 +17,12 @@ import { CityVibe } from '../types/vibe';
 
 type NavItem = 'map' | 'rankings' | 'notifications' | 'settings';
 
+const phoneLayout = window.matchMedia('(max-width: 649px), (max-width: 1023px) and (max-height: 500px) and (orientation: landscape)');
+function subscribePhone(update: () => void) {
+  phoneLayout.addEventListener('change', update);
+  return () => phoneLayout.removeEventListener('change', update);
+}
+
 interface GeocodingResult {
   id: string;
   place_name: string;
@@ -27,6 +33,8 @@ interface GeocodingResult {
 }
 
 const Dashboard: React.FC = () => {
+  const phone = useSyncExternalStore(subscribePhone, () => phoneLayout.matches);
+  const [mapExpanded, setMapExpanded] = useState(false);
   // Load cities from localStorage or use initial cities
   const [cities, setCities] = useState<CityVibe[]>(() => {
     const saved = localStorage.getItem('vibemaps-cities');
@@ -293,8 +301,13 @@ const Dashboard: React.FC = () => {
     </div>
   );
 
+  const newsPanel = (
+    <FeedPanel key={place.query} items={visible} region={place.label} isLoading={isUpdating} hasError={isError}
+      onRetry={() => refetch()} onClear={activeVibe === 'All' ? undefined : () => setActiveVibe('All')}/>
+  );
+
   return (
-    <div className="vm-workspace" data-view={activeNav}>
+    <div className="vm-workspace" data-view={activeNav} data-phone={phone} data-expanded={mapExpanded}>
       <nav className="vm-rail" aria-label="Primary navigation">
         <button className="vm-tile vm-home" aria-label="VibeMaps home" onClick={() => handleSelectCity(selectedCity.id)}>
           <img src="/logo.png" alt="" width="44" height="44"/>
@@ -310,13 +323,19 @@ const Dashboard: React.FC = () => {
           onClick={() => handleSelectCity(selectedCity.id)}>{initials}</button>
       </nav>
       <main className="vm-map" aria-label="Vibe map">
-        <CyberMap cities={cities} city={selectedCity} category={popular} selected={inspected} points={points}
+        <div id="place-map" hidden={phone && !mapExpanded} className="vm-map-body">
+        {(!phone || mapExpanded) && <CyberMap cities={cities} city={selectedCity} category={popular} selected={inspected} points={points}
           temperature={weather?.current.temp_c} onSelectCity={handleSelectCity} onInspect={point => {
             inspect(point); setActiveNav('map'); setActiveVibe('All');
-          }} mapboxToken={mapboxToken} onMapClick={selectLocation} recenter={recenter}/>
+          }} mapboxToken={mapboxToken} onMapClick={selectLocation} recenter={recenter}/>}
+        </div>
         <header className="vm-overlay">
           <div className="vm-toolbar">
             {searchBox}
+            {phone && <button className="vm-map-toggle" aria-expanded={mapExpanded} aria-controls="place-map"
+              onClick={() => setMapExpanded(open => !open)}>
+              <MapIcon size={17} aria-hidden="true"/>{mapExpanded ? 'Hide map' : 'Map'}
+            </button>}
             <span className="vm-live vm-mono" role="status">
               <i style={{background:isError ? colors.Tense : isUpdating ? colors.Business : colors.Calm}}/>
               {isError ? 'NEWS OFFLINE' : isUpdating ? 'UPDATING' :
@@ -335,10 +354,10 @@ const Dashboard: React.FC = () => {
       </main>
       <aside className="vm-sidebar no-scrollbar" ref={panel} aria-label="Area weather and news">
         {activeNav === 'map' ? <>
+          {phone && newsPanel}
           <WeatherCard name={target.name} region={inspected ? selectedCity.name : place.label === selectedCity.name ? place.country : place.label}
             category={inspected?.category || popular} weather={weather} pending={isPending} onRetry={() => retryWeather()} />
-          <FeedPanel items={visible} region={place.label} isLoading={isUpdating} hasError={isError}
-            onRetry={() => refetch()} onClear={activeVibe === 'All' ? undefined : () => setActiveVibe('All')}/>
+          {!phone && newsPanel}
         </> : <>
           <button className="vm-back" onClick={() => goNav('map')}><ArrowLeft size={18}/> Back to map</button>
           {activeNav === 'rankings' ? <GlobalRanking cities={cities} onCitySelect={handleSelectCity}

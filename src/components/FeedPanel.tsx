@@ -13,14 +13,15 @@ function age(date: Date) {
 }
 
 function Story({ item }: { item: FeedItem }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const hasPhoto = Boolean(item.imageUrl && item.imageUrl !== failedUrl);
   const category = item.category || 'General';
   const color = colors[category];
   return (
-    <a className="story" href={item.url} target="_blank" rel="noopener noreferrer">
+    <a className="story" data-photo={hasPhoto} href={item.url} target="_blank" rel="noopener noreferrer">
       <div className="story-image" style={{ backgroundColor: color }}>
-        {item.imageUrl && !failed
-          ? <img className="cover" loading="lazy" referrerPolicy="no-referrer" src={item.imageUrl} alt="" onError={() => setFailed(true)} />
+        {hasPhoto
+          ? <img className="cover" loading="lazy" referrerPolicy="no-referrer" src={item.imageUrl} alt="" onError={() => setFailedUrl(item.imageUrl)} />
           : <div className="story-art" aria-hidden="true">
               {category === 'General' ? <Newspaper size={58} /> : <img width="76" src={`/vibes/${category}.svg`} alt="" />}
             </div>}
@@ -52,7 +53,7 @@ export default function FeedPanel({ items, region, isLoading, hasError, onRetry,
   return (
     <section className="vm-feed" aria-label="News">
       <header>
-        <h2>Local Vibe News</h2>
+        <h2>{region} news</h2>
         <span className="vm-mono" aria-live="polite">{isLoading ? <Loader2 size={16} className="animate-spin" /> :
           `${items.length} ${items.length === 1 ? 'story' : 'stories'}`}</span>
       </header>
@@ -63,6 +64,7 @@ export default function FeedPanel({ items, region, isLoading, hasError, onRetry,
       {!items.length && !hasError && <div className="vm-message">{isLoading ? 'Loading stories…' :
         <>No matching stories in {region} right now.{onClear && <button onClick={onClear}>Show all</button>}</>}</div>}
       {local.map(item => <Story item={item} key={item.id} />)}
+      {!local.length && other.length > 0 && <p className="vm-local-empty">No matching stories in {region} right now.</p>}
       {other.length > 0 && <h3 className="vm-label">Broader coverage</h3>}
       {other.map(item => <Story item={item} key={item.id} />)}
       <p className="vm-source">News for {region} via Currents, Google News, BBC and The Guardian. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>.</p>
