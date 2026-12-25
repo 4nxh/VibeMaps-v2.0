@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, X, Loader2, MapPin, ArrowLeft, Bell, Settings } from 'lucide-react';
+import { Drawer } from 'vaul';
+import { snappySpring } from '../lib/springs';
+import { MagnifyingGlass as Search, X, CircleNotch as Loader2, MapPin, NavigationArrow, MapTrifold, ListBullets } from '@phosphor-icons/react';
 import CyberMap from '../components/CyberMap';
 import FeedPanel from '../components/FeedPanel';
 import { nearby, categories, colors, Landmark, VibeFilter } from '../lib/vibes';
@@ -15,7 +17,18 @@ import { resolveNewsPlace } from '../services/stateNews';
 import { CityVibe } from '../types/vibe';
 
 
-type NavItem = 'map' | 'rankings' | 'notifications' | 'settings';
+type NavItem = 'map' | 'rankings';
+
+const usePhone = () => {
+  const [phone, set] = useState(() => matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const q = matchMedia('(max-width: 767px)');
+    const on = () => set(q.matches);
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
+  return phone;
+};
 
 interface GeocodingResult {
   id: string;
@@ -58,7 +71,6 @@ const Dashboard: React.FC = () => {
   // Embedded Mapbox token - no user input needed
   const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
   const [activeNav, setActiveNav] = useState<NavItem>('map');
-  const [hasNotifications, setHasNotifications] = useState(true);
   const [geocodingResults, setGeocodingResults] = useState<GeocodingResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -66,7 +78,10 @@ const Dashboard: React.FC = () => {
   const [recenter, setRecenter] = useState(0);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const phone = usePhone();
+  const [snap, setSnap] = useState<number | string | null>(.28);
+  useEffect(() => { document.documentElement.style.setProperty('--sheet', String(snap)); }, [snap]);
   const [activeVibe, setActiveVibe] = useState<VibeFilter>('All');
 
   const selectedCity = cities.find(c => c.id === selectedCityId) || cities[0];
@@ -200,12 +215,11 @@ const Dashboard: React.FC = () => {
     localStorage.setItem('vibemaps-selected-city', selectedCityId);
   }, [selectedCityId]);
 
-  const nav: Record<NavItem, string> = {map:'Map', rankings:'Places', notifications:'Notifications', settings:'Settings'};
   const goNav = (id: NavItem) => {
     setActiveNav(id);
     setIsSearchFocused(false);
-    if (id === 'notifications') setHasNotifications(false);
     if (id === 'map') setRecenter(n => n + 1);
+    else if (snap === .28) setSnap(.55);
   };
   const locate = () => {
     setIsSearchFocused(false);
@@ -237,11 +251,10 @@ const Dashboard: React.FC = () => {
   const popular = categories.filter(cat => liveVibes.has(cat)).sort((a,b) =>
     feed.filter(item => item.category === b).length - feed.filter(item => item.category === a).length
   )[0] || 'General';
-  const initials = selectedCity.name.split(/\s+/).map(word => word[0]).join('').toUpperCase().slice(0,2);
   const searchBox = (
     <div ref={searchRef} className="vm-search" role="search">
       <div className="vm-search-field">
-        {isSearching ? <Loader2 size={19} className="animate-spin"/> : <Search size={19}/>}
+        {isSearching ? <Loader2 size={19} className="animate-spin"/> : <Search size={19} weight="bold"/>}
         <input type="search" placeholder="Search neighborhood, street, or place…" aria-label="Search places"
           value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setIsSearchFocused(true); }}
           onFocus={() => { setIsSearchFocused(true); setLocationError(''); }}
@@ -255,19 +268,19 @@ const Dashboard: React.FC = () => {
           }} />
         {searchQuery && <button aria-label="Clear search" onClick={() => setSearchQuery('')}><X size={16}/></button>}
         <button className="vm-tile" aria-label="Locate me" title="Locate me" disabled={locating} onClick={locate}>
-          {locating ? <Loader2 className="animate-spin" size={16}/> : <img src="/vibes/map.svg" alt="" width="16"/>}
+          {locating ? <Loader2 className="animate-spin" size={18}/> : <NavigationArrow size={18} weight="fill"/>}
         </button>
       </div>
       {locationError && <p role="alert" className="vm-search-error">{locationError}</p>}
       <AnimatePresence>{isSearchFocused && (searchQuery || cities.length > 0) && (
-        <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: .15 }}
+        <motion.div initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .97 }} transition={snappySpring}
           className="absolute top-full left-0 right-0 mt-2 z-[100] overflow-hidden rounded-[20px] glass shadow-2xl">
           <div className="max-h-[min(60dvh,380px)] overflow-y-auto custom-scrollbar py-1.5">
             {filteredCities.length > 0 && <>
               <p className="px-4 pt-2 pb-1 text-[12px] font-semibold text-white/50">Saved places</p>
               {filteredCities.map(city => (
                 <button key={city.id} onClick={() => handleSelectCity(city.id)} className="press w-full h-14 px-4 text-left flex items-center gap-3 hover:bg-white/[.06]">
-                  <span className="solid-icon w-9 h-9 !rounded-[11px]" style={{ background: '#30d158' }}><MapPin size={17} /></span>
+                  <span className="solid-icon w-9 h-9 !rounded-[11px]" style={{ background: '#30d158' }}><MapPin size={17} weight="fill" /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] leading-5 font-semibold truncate">{city.name}</span>
                     <span className="block text-[12px] leading-4 text-white/50 truncate">{city.state || ''}</span>
@@ -278,7 +291,7 @@ const Dashboard: React.FC = () => {
               <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-white/50">Results</p>
               {geocodingResults.map(location => (
                 <button key={location.id} onClick={() => handleLocationSelect(location)} className="press w-full h-14 px-4 text-left flex items-center gap-3 hover:bg-white/[.06]">
-                  <span className="solid-icon w-9 h-9 !rounded-[11px]" style={{ background: '#0a84ff' }}><MapPin size={17} /></span>
+                  <span className="solid-icon w-9 h-9 !rounded-[11px]" style={{ background: '#0a84ff' }}><MapPin size={17} weight="fill" /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] leading-5 font-semibold truncate">{location.text}</span>
                     <span className="block text-[12px] leading-4 text-white/50 truncate">{location.place_name}</span>
@@ -293,64 +306,55 @@ const Dashboard: React.FC = () => {
     </div>
   );
 
+  const tabs = (
+    <nav className="vm-tabs" aria-label="Primary navigation">
+      {([['map', 'Map', MapTrifold], ['rankings', 'Places', ListBullets]] as const).map(([id, label, I]) =>
+        <button key={id} aria-current={activeNav === id ? 'page' : undefined} onClick={() => goNav(id)}>
+          {activeNav === id && <motion.span layoutId="tab" className="vm-pill" transition={snappySpring}/>}
+          <I size={22} weight="fill"/><span>{label}</span>
+        </button>)}
+    </nav>
+  );
+  const chips = (
+    <div className="vm-chips no-scrollbar" role="group" aria-label="Filter by vibe">
+      {(['All', ...categories] as VibeFilter[]).filter(c => c !== 'General' || feed.some(item => item.category === c)).map(c =>
+        <button type="button" key={c} aria-pressed={activeVibe === c} onClick={() => { setActiveVibe(c); setActiveNav('map'); }}>
+          {activeVibe === c && <motion.span layoutId="chip" className="vm-pill" transition={snappySpring}/>}
+          {c !== 'All' && <i style={{background:colors[c]}}/>}<span>{c}</span>
+        </button>)}
+    </div>
+  );
+  const content = activeNav === 'map' ? <>
+    <WeatherCard name={target.name} region={inspected ? selectedCity.name : place.label === selectedCity.name ? place.country : place.label}
+      category={inspected?.category || popular} weather={weather} pending={isPending} onRetry={() => retryWeather()} />
+    <FeedPanel items={visible} region={place.label} isLoading={isUpdating} hasError={isError}
+      onRetry={() => refetch()} onClear={activeVibe === 'All' ? undefined : () => setActiveVibe('All')}/>
+  </> : <GlobalRanking cities={cities} onCitySelect={handleSelectCity} selectedCityId={selectedCity.id} onRemoveCity={handleRemoveCity}/>;
+
   return (
-    <div className="vm-workspace" data-view={activeNav}>
-      <nav className="vm-rail" aria-label="Primary navigation">
-        <button className="vm-tile vm-home" aria-label="VibeMaps home" onClick={() => handleSelectCity(selectedCity.id)}>
-          <img src="/logo.png" alt="" width="44" height="44"/>
-        </button>
-        {(Object.keys(nav) as NavItem[]).map(id =>
-          <button key={id} aria-label={nav[id]} title={nav[id]} aria-current={activeNav === id ? 'page' : undefined}
-            className="vm-tile vm-nav" onClick={() => goNav(id)}>
-            <img alt="" width="24" height="24" src={`/vibes/${id}.svg`}/>
-            {id === 'notifications' && hasNotifications && feed.length > 0 && <span className="vm-unread"/>}
-          </button>
-        )}
-        <button aria-label={`Center on ${selectedCity.name}`} title={selectedCity.name} className="vm-initials vm-mono"
-          onClick={() => handleSelectCity(selectedCity.id)}>{initials}</button>
-      </nav>
+    <div className="vm-workspace">
       <main className="vm-map" aria-label="Vibe map">
         <CyberMap cities={cities} city={selectedCity} category={popular} selected={inspected} points={points}
           temperature={weather?.current.temp_c} onSelectCity={handleSelectCity} onInspect={point => {
             inspect(point); setActiveNav('map'); setActiveVibe('All');
           }} mapboxToken={mapboxToken} onMapClick={selectLocation} recenter={recenter}/>
-        <header className="vm-overlay">
-          <div className="vm-toolbar">
-            {searchBox}
-            <span className="vm-live vm-mono" role="status">
-              <i style={{background:isError ? colors.Tense : isUpdating ? colors.Business : colors.Calm}}/>
-              {isError ? 'NEWS OFFLINE' : isUpdating ? 'UPDATING' :
-                `LIVE · ${liveVibes.size} VIBE${liveVibes.size === 1 ? '' : 'S'} ACTIVE`}
-            </span>
-          </div>
-          <div className="vm-chips no-scrollbar" role="group" aria-label="Filter by vibe">
-            {(['All', ...categories] as VibeFilter[]).filter(c => c !== 'General' || feed.some(item => item.category === c)).map(c =>
-              <button type="button" key={c} aria-pressed={activeVibe === c}
-                onClick={() => { setActiveVibe(c); setActiveNav('map'); }}>
-                {c !== 'All' && <i style={{background:colors[c]}}/>}{c}
-              </button>
-            )}
-          </div>
-        </header>
       </main>
-      <aside className="vm-sidebar no-scrollbar" ref={panel} aria-label="Area weather and news">
-        {activeNav === 'map' ? <>
-          <WeatherCard name={target.name} region={inspected ? selectedCity.name : place.label === selectedCity.name ? place.country : place.label}
-            category={inspected?.category || popular} weather={weather} pending={isPending} onRetry={() => retryWeather()} />
-          <FeedPanel items={visible} region={place.label} isLoading={isUpdating} hasError={isError}
-            onRetry={() => refetch()} onClear={activeVibe === 'All' ? undefined : () => setActiveVibe('All')}/>
-        </> : <>
-          <button className="vm-back" onClick={() => goNav('map')}><ArrowLeft size={18}/> Back to map</button>
-          {activeNav === 'rankings' ? <GlobalRanking cities={cities} onCitySelect={handleSelectCity}
-            selectedCityId={selectedCity.id} onRemoveCity={handleRemoveCity}/> :
-            <section className="vm-message">
-              {activeNav === 'notifications' ? <Bell/> : <Settings/>}
-              <h2>{nav[activeNav]}</h2>
-              {activeNav === 'notifications' ? 'No new notifications. View current news and weather on the map.' :
-                'Nothing to configure yet. Search for a place to change the map.'}
-            </section>}
-        </>}
-      </aside>
+      <header className="vm-overlay">{phone && searchBox}{chips}</header>
+      {phone ? <>
+        <Drawer.Root open modal={false} dismissible={false} snapPoints={[.28, .55, .92]} activeSnapPoint={snap} setActiveSnapPoint={setSnap}>
+          <Drawer.Portal>
+            <Drawer.Content className="vm-sheet glass-surface" aria-describedby={undefined} onOpenAutoFocus={e => e.preventDefault()}>
+              <Drawer.Title className="sr-only">Area weather and news</Drawer.Title>
+              <Drawer.Handle />
+              <div className="vm-scroll no-scrollbar" ref={panel} style={{height:`calc(${snap} * 100dvh - 24px)`}}>{content}</div>
+            </Drawer.Content>
+          </Drawer.Portal>
+        </Drawer.Root>
+        <div className="vm-tabbar glass-surface">{tabs}</div>
+      </> : <aside className="vm-sidebar glass-surface" aria-label="Search, places, weather and news">
+        {searchBox}{tabs}
+        <div className="vm-scroll no-scrollbar" ref={panel}>{content}</div>
+      </aside>}
     </div>
   );
 };
