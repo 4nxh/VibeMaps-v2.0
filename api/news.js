@@ -14,6 +14,11 @@ const STATES = new Set([
 ]);
 const cache = new Map(); const TTL = 3600000;
 const MAX_CACHE_ENTRIES = 128;
+const cityEditions = new Map(Object.entries({
+  delhi:'delhi', maharashtra:'mumbai', karnataka:'bangalore',
+  'uttar pradesh':'lucknow', 'tamil nadu':'chennai', 'west bengal':'kolkata',
+  gujarat:'ahmedabad', chandigarh:'chandigarh',
+}));
 function publisherUrl(value, photo = false) {
   if (typeof value !== 'string' || value.length > 4096) return null;
   try {
@@ -125,8 +130,14 @@ export default async function handler(req,res){
     fetchRss(isIndia?'https://feeds.bbci.co.uk/news/world/asia/india/rss.xml':'https://feeds.bbci.co.uk/news/world/rss.xml','BBC','BBC News'),
     fetchRss(isIndia?'https://www.theguardian.com/world/india/rss':'https://www.theguardian.com/world/rss','Guardian','The Guardian'),
   ];
-  const settled = await Promise.allSettled(jobs);
   const providers = ['Currents','Google News','BBC','Guardian'];
+  if (isIndia) {
+    const city = cityEditions.get(requestedState.toLowerCase());
+    const section = city ? 'cities/' + city : 'india';
+    jobs.push(fetchRss('https://indianexpress.com/section/' + section + '/feed/', 'Indian Express', 'The Indian Express'));
+    providers.push('Indian Express');
+  }
+  const settled = await Promise.allSettled(jobs);
   const sources = {}; const upstreamStatuses = [];
   let merged = [];
   settled.forEach((s,i)=>{
@@ -170,7 +181,13 @@ export default async function handler(req,res){
     return Number(needles.some(name => content.includes(name)));
   };
   merged.sort((a,b)=> relevance(b)-relevance(a) || (Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
-  const articles = merged.slice(0,20).map(a => ({ ...a, broaderCoverage: !relevance(a) }));
+  const page = merged.slice(0,20);
+  const recentLocalPhoto = a => a.urlToImage && relevance(a) && Date.parse(a.publishedAt) >= Date.now() - 86400000;
+  if (merged.length > page.length && !page.some(recentLocalPhoto)) {
+    const photo = merged.slice(page.length).find(recentLocalPhoto);
+    if (photo) page[page.length - 1] = photo;
+  }
+  const articles = page.map(a => ({ ...a, broaderCoverage: !relevance(a) }));
   const body = {status:'ok',state:requestedState,requestedState,place:requestedState,country,query,articles,
     sources,totalResults:articles.length,
     upstreamStatus:upstreamStatuses[0],upstreamStatuses};

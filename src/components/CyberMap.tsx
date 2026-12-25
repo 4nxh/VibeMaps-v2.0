@@ -20,20 +20,16 @@ interface Props {
   recenter: number;
 }
 
-const streets = 'mapbox://styles/mapbox/navigation-night-v1';
+const streets = 'mapbox://styles/mapbox/light-v11';
 const satellite = 'mapbox://styles/mapbox/satellite-streets-v12';
 const lngLat = ([lat, lng]: [number, number]): [number, number] => [lng, lat];
 
 function tintStreets(map: mapboxgl.Map) {
   for (const layer of map.getStyle().layers) {
-    if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', '#091124');
+    if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', '#f3f0eb');
     if (layer.type === 'fill') {
-      if (/^water$/.test(layer.id)) map.setPaintProperty(layer.id, 'fill-color', '#10254b');
-      else if (/park|grass|wood/.test(layer.id)) map.setPaintProperty(layer.id, 'fill-color', '#0f2634');
-    }
-    if (layer.type === 'line' && /^(road|bridge|tunnel)-/.test(layer.id)) {
-      const major = /motorway|trunk|primary/.test(layer.id);
-      map.setPaintProperty(layer.id, 'line-color', major ? '#223c73' : '#17294d');
+      if (layer.id === 'water') map.setPaintProperty(layer.id, 'fill-color', '#bcdade');
+      else if (/park|grass|wood/.test(layer.id)) map.setPaintProperty(layer.id, 'fill-color', '#c8ddc3');
     }
   }
 }

@@ -38,9 +38,9 @@ export const categorizeNews = (text: string): NewsCategory => {
   return 'General';
 };
 
-// Legacy sentiment kept internal only, not displayed as a score
+// Count distinct English keywords per story so repeated provider text has no extra weight.
 const analyzeSentiment = (text: string): { sentiment: Sentiment; score: number } => {
-  const lowerText = text.toLowerCase();
+  const tokens = new Set(text.toLowerCase().match(/[a-z]+/g));
   
   const positiveWords = [
     'good', 'great', 'excellent', 'amazing', 'wonderful', 'fantastic', 'positive',
@@ -58,11 +58,11 @@ const analyzeSentiment = (text: string): { sentiment: Sentiment; score: number }
   let negativeCount = 0;
   
   positiveWords.forEach(word => {
-    if (lowerText.includes(word)) positiveCount++;
+    if (tokens.has(word)) positiveCount++;
   });
   
   negativeWords.forEach(word => {
-    if (lowerText.includes(word)) negativeCount++;
+    if (tokens.has(word)) negativeCount++;
   });
   
   const totalWords = positiveCount + negativeCount;

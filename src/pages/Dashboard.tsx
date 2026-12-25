@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X, Loader2, MapPin, Map as MapIcon, ArrowLeft, Bell, Settings } from 'lucide-react';
 import CyberMap from '../components/CyberMap';
 import FeedPanel from '../components/FeedPanel';
+import { PlaceInfo } from '../components/PlaceInfo';
 import { nearby, categories, colors, Landmark, VibeFilter } from '../lib/vibes';
 import { fetchWeatherData } from '../services/weatherApi';
 import './Dashboard.css';
@@ -303,6 +304,7 @@ const Dashboard: React.FC = () => {
 
   const newsPanel = (
     <FeedPanel key={place.query} items={visible} region={place.label} isLoading={isUpdating} hasError={isError}
+        placeInfo={<PlaceInfo name={target.name} region={place.label} items={feed} pending={isUpdating} error={isError}/>}
       onRetry={() => refetch()} onClear={activeVibe === 'All' ? undefined : () => setActiveVibe('All')}/>
   );
 

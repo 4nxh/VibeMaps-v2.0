@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Loader2, Newspaper } from 'lucide-react';
 import { colors } from '../lib/vibes';
 import type { FeedItem } from '../types/vibe';
@@ -36,6 +36,7 @@ function Story({ item }: { item: FeedItem }) {
 }
 
 interface Props {
+  placeInfo: ReactNode;
   items: FeedItem[];
   region: string;
   isLoading: boolean;
@@ -44,7 +45,7 @@ interface Props {
   onClear?: () => void;
 }
 
-export default function FeedPanel({ items, region, isLoading, hasError, onRetry, onClear }: Props) {
+export default function FeedPanel({ items, placeInfo, region, isLoading, hasError, onRetry, onClear }: Props) {
   const local = items.filter(item => !item.broaderCoverage);
   // Lead with a recent local photo when available. Keep older and broader stories in order.
   const lead = local.findIndex(item => item.imageUrl && Date.now() - item.timestamp.getTime() < 86400000);
@@ -57,6 +58,7 @@ export default function FeedPanel({ items, region, isLoading, hasError, onRetry,
         <span className="vm-mono" aria-live="polite">{isLoading ? <Loader2 size={16} className="animate-spin" /> :
           `${items.length} ${items.length === 1 ? 'story' : 'stories'}`}</span>
       </header>
+      {placeInfo}
       {hasError && <div role="alert" className="vm-message">
         {items.length ? 'Could not refresh news. Showing earlier stories.' : 'News is temporarily unavailable.'}
         <button onClick={onRetry} disabled={isLoading}>Retry</button>
@@ -67,7 +69,7 @@ export default function FeedPanel({ items, region, isLoading, hasError, onRetry,
       {!local.length && other.length > 0 && <p className="vm-local-empty">No matching stories in {region} right now.</p>}
       {other.length > 0 && <h3 className="vm-label">Broader coverage</h3>}
       {other.map(item => <Story item={item} key={item.id} />)}
-      <p className="vm-source">News for {region} via Currents, Google News, BBC and The Guardian. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>.</p>
+      <p className="vm-source">News for {region} from the publishers listed above. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>.</p>
     </section>
   );
 }

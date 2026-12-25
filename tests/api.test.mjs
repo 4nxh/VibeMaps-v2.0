@@ -162,6 +162,18 @@ test('A second feed can supply the photo for the same article URL', async t => {
   assert.equal(data.articles[0].urlToImage, 'https://example.org/photo.jpg');
 });
 
+test('The regional page keeps a recent photographed local report among newer text-only results', async t => {
+  const now = new Date();
+  const textFeed = Array.from({length:22}, (_, i) => item('Mumbai update ' + i, now.toUTCString(), 'text-' + i)).join('');
+  const photo = item('Mumbai transport update', new Date(+now - 3600000).toUTCString(), 'photo')
+    .replace('</item>', '<media:thumbnail url="https://example.org/transport.jpg"/></item>');
+  t.mock.method(globalThis, 'fetch', async url => new Response(
+    url.includes('indianexpress.com/section/cities/mumbai/feed/') ? photo : url.includes('google') ? textFeed : ''));
+  const {data} = await call(news, {state:'Maharashtra',country:'India'});
+  assert.equal(data.articles.length, 20);
+  assert.ok(data.articles.some(a => !a.broaderCoverage && a.urlToImage === 'https://example.org/transport.jpg'));
+});
+
 test('Frequently reused results are cached and the oldest entry is eventually evicted', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(item('Regional news','2026-03-12','news')));
   const first = {place:'Cache fixture 0'};

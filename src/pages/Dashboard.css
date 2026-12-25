@@ -44,7 +44,7 @@
 .vm-initials { margin-top: auto; color: #30d158 }
 .vm-home { margin-bottom: 12px; background: #0b1221 }
 .vm-unread { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px #16223e }
-.vm-map { position: relative; min-width: 0; min-height: 0; background: #091124 }
+.vm-map { position: relative; min-width: 0; min-height: 0; background: #f3f0eb }
 .vm-canvas { position: absolute !important; inset: 0 }
 .vm-overlay { position: absolute; inset: 20px 20px auto; z-index: 4; pointer-events: none }
 .vm-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px }
@@ -75,6 +75,16 @@
 .vm-controls .vm-tile { width: 40px; height: 40px; backdrop-filter: blur(18px) }
 .vm-map-status { position: absolute; bottom: 40px; left: 16px; max-width: calc(100% - 88px); white-space: normal; font-size: 12px }
 .vm-map-status button { color: #aac7ff }
+.vm-controls .vm-tile, .vm-map .vm-pin-label, .vm-map .vm-map-status {
+  background: rgba(255,255,252,.94); color: #282923; border-color: #babbb4;
+  box-shadow: 0 2px 7px #30312c24;
+}
+.vm-map .vm-map-status button { color: #235477 }
+.vm-map .vm-chips button:not([aria-pressed=true]) { background: #fcfcf9f2; border-color: #c4c5be; color: #34352e }
+.vm-map .vm-chips button[aria-pressed=true] { background: #353830; color: white }
+.vm-place-info { margin: 0 0 12px; padding: 9px 0; border-block: 1px solid var(--line) }
+.vm-place-info summary { cursor: pointer; padding: 4px; font-weight: 600 }
+.vm-place-info p { margin: 8px 4px; color: var(--muted) }
 .vm-pin { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer }
 .vm-pin[hidden] { display: none }
 .vm-pin .vm-tile { width: 40px; height: 40px; border-color: #ffffff4d }
