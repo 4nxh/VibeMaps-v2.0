@@ -131,3 +131,58 @@ test('Unavailable landmark forecasts return an error', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response(null, {status: 503}));
   assert.equal((await call(temperatures, {points:'1,2'})).code, 502);
 });
+
+test('Maharashtra includes Pune stories with publisher enclosures and excludes partial words', async t => {
+  const rss = item('Pune library opens', '2026-03-12', 'library').replace('</item>',
+    '<enclosure type="image/jpeg" url="https://example.org/library.jpg?width=80&amp;height=60"/></item>') +
+    item('Prune and punnet harvest', '2026-03-13', 'harvest');
+  t.mock.method(globalThis, 'fetch', async url => new Response(url.includes('google') ? rss : ''));
+  const {data} = await call(news, {place:'Maharashtra India', country:'India'});
+  assert.deepEqual(data.articles.map(a => [a.title, a.broaderCoverage, a.urlToImage]), [
+    ['Pune library opens', false, 'https://example.org/library.jpg?width=80&height=60'],
+    ['Prune and punnet harvest', true, null],
+  ]);
+});
+
+test('Only web article links and HTTPS publisher photos reach news clients', async t => {
+  const rss = item('City report', '2026-03-12', 'valid').replace('</item>',
+    '<media:thumbnail url="ftp://example.org/old.jpg"/></item>') +
+    item('Other report', '2026-03-12', 'other').replace('https://example.org/other', 'ftp://example.org/other');
+  t.mock.method(globalThis, 'fetch', async () => new Response(rss));
+  const {data} = await call(news, {place:'Photo review'});
+  assert.deepEqual(data.articles.map(a => [a.url, a.urlToImage]), [['https://example.org/valid', null]]);
+});
+
+test('A second feed can supply the photo for the same article URL', async t => {
+  const story = item('Bhopal library opens', '2026-03-12', 'library-opening');
+  t.mock.method(globalThis, 'fetch', async url => new Response(url.includes('google') ? story :
+    story.replace('</item>', '<media:thumbnail url="https://example.org/photo.jpg"/></item>')));
+  const {data} = await call(news, {place:'Madhya Pradesh India',country:'India'});
+  assert.equal(data.articles.length, 1);
+  assert.equal(data.articles[0].urlToImage, 'https://example.org/photo.jpg');
+});
+
+test('The regional page keeps a recent photographed local report among newer text-only results', async t => {
+  const now = new Date();
+  const textFeed = Array.from({length:22}, (_, i) => item('Mumbai update ' + i, now.toUTCString(), 'text-' + i)).join('');
+  const photo = item('Mumbai transport update', new Date(+now - 3600000).toUTCString(), 'photo')
+    .replace('</item>', '<media:thumbnail url="https://example.org/transport.jpg"/></item>');
+  t.mock.method(globalThis, 'fetch', async url => new Response(
+    url.includes('indianexpress.com/section/cities/mumbai/feed/') ? photo : url.includes('google') ? textFeed : ''));
+  const {data} = await call(news, {state:'Maharashtra',country:'India'});
+  assert.equal(data.articles.length, 20);
+  assert.ok(data.articles.some(a => !a.broaderCoverage && a.urlToImage === 'https://example.org/transport.jpg'));
+});
+
+test('Frequently reused results are cached and the oldest entry is eventually evicted', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(item('Regional news','2026-03-12','news')));
+  const first = {place:'Cache fixture 0'};
+  await call(news, first);
+  const initialCalls = fetch.mock.callCount();
+  await call(news, first);
+  assert.equal(fetch.mock.callCount(), initialCalls);
+  for (let index = 1; index <= 128; index++) await call(news, {place:'Cache fixture ' + index});
+  const before = fetch.mock.callCount();
+  await call(news, first);
+  assert.ok(fetch.mock.callCount() > before);
+});

@@ -25,7 +25,7 @@
   gap: 12px;
   z-index: 3;
 }
-.vm-tile, .vm-initials {
+.vm-tile {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
@@ -41,15 +41,14 @@
   box-shadow: inset 0 1.5px 1px #ffffff6b, inset 0 -3px 6px #00000059, 0 8px 18px #00000073;
 }
 .vm-tile[aria-current], .vm-tile[aria-pressed=true] { background: #1e2c4f; border-color: #aac7ff99 }
-.vm-initials { margin-top: auto; color: #30d158 }
 .vm-home { margin-bottom: 12px; background: #0b1221 }
 .vm-unread { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px #16223e }
-.vm-map { position: relative; min-width: 0; min-height: 0; background: #091124 }
+.vm-map { position: relative; min-width: 0; min-height: 0; background: #f3f0eb }
 .vm-canvas { position: absolute !important; inset: 0 }
 .vm-overlay { position: absolute; inset: 20px 20px auto; z-index: 4; pointer-events: none }
 .vm-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px }
 .vm-search { position: relative; flex: 1; min-width: 0; max-width: 448px; pointer-events: auto; z-index: 2 }
-.vm-search-field, .vm-live, .vm-chips button, .vm-pin-label, .vm-map-status {
+.vm-search-field, .vm-chips button, .vm-pin-label, .vm-map-status {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -70,11 +69,21 @@
 .vm-chips { display: flex; gap: 8px; overflow-x: auto; pointer-events: auto; width: fit-content; max-width: 100%; padding: 3px; margin: -3px }
 .vm-chips button { padding: 4px 16px; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .1px; transition: background .16s, transform var(--spring) }
 .vm-chips button[aria-pressed=true] { background: #aac7ff; color: #003064; border-color: transparent }
-.vm-chips i, .vm-live i { width: 10px; height: 10px; border-radius: 50% }
+.vm-chips i { width: 10px; height: 10px; border-radius: 50% }
 .vm-controls { display: flex; flex-direction: column; position: absolute; right: 20px; bottom: 32px; gap: 8px; z-index: 2 }
 .vm-controls .vm-tile { width: 40px; height: 40px; backdrop-filter: blur(18px) }
 .vm-map-status { position: absolute; bottom: 40px; left: 16px; max-width: calc(100% - 88px); white-space: normal; font-size: 12px }
 .vm-map-status button { color: #aac7ff }
+.vm-controls .vm-tile, .vm-map .vm-pin-label, .vm-map .vm-map-status {
+  background: rgba(255,255,252,.94); color: #282923; border-color: #babbb4;
+  box-shadow: 0 2px 7px #30312c24;
+}
+.vm-map .vm-map-status button { color: #235477 }
+.vm-map .vm-chips button:not([aria-pressed=true]) { background: #fcfcf9f2; border-color: #c4c5be; color: #34352e }
+.vm-map .vm-chips button[aria-pressed=true] { background: #353830; color: white }
+.vm-place-info { margin: 0 0 12px; padding: 9px 0; border-block: 1px solid var(--line) }
+.vm-place-info summary { cursor: pointer; padding: 4px; font-weight: 600 }
+.vm-place-info p { margin: 8px 4px; color: var(--muted) }
 .vm-pin { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer }
 .vm-pin[hidden] { display: none }
 .vm-pin .vm-tile { width: 40px; height: 40px; border-color: #ffffff4d }
@@ -119,8 +128,6 @@
 .story-image .vibe-label { position: absolute; top: 12px; left: 12px; padding-inline: 12px }
 .story-caption { padding: 16px }
 .story-caption h3 { margin-top: 4px; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -.1px; text-wrap: balance; overflow-wrap: anywhere }
-.vm-source { font-size: 12px; color: var(--muted); padding: 6px }
-.vm-source a { text-decoration: underline }
 @media (hover: hover) {
   .vm-tile:hover, .vm-pin:hover .vm-tile { transform: scale(1.07) }
   .story:hover { transform: scale(1.02) }
@@ -131,7 +138,6 @@
   .vm-workspace { grid-template-columns: 100%; grid-template-rows: 47dvh minmax(0,1fr) auto }
   .vm-rail { grid-row: 3; flex-direction: row; justify-content: space-evenly; gap: 0; border-right: 0; border-top: 1px solid var(--line); padding: 8px 4px calc(8px + env(safe-area-inset-bottom)) }
   .vm-home { margin: 0 }
-  .vm-initials { display: none }
   .vm-sidebar { border: none; padding: 16px; border-radius: 24px 24px 0 0; margin-top: -6px }
   .vm-sidebar::before { content: ''; display: block; height: 4px; width: 36px; border-radius: 4px; margin: -7px auto 10px; background: #52617f }
   .vm-overlay { inset: 12px 12px auto }
@@ -152,7 +158,6 @@
   .vm-weather { position: sticky; top: 0 }
 }
 @media (max-width: 649px) {
-  .vm-live { display: none }
   .vm-search { max-width: none }
   .vm-search input { font-size: 16px }
   .vm-search input::placeholder { font-size: 13px }
@@ -168,11 +173,52 @@
   .vm-workspace:not([data-view=map]) .vm-map { display: none }
   .vm-workspace[data-view=map] .vm-sidebar { display: block; border-radius: 0; margin: 0; padding: 10px }
   .vm-weather { position: static }
-  .vm-live { display: none }
   .vm-controls { flex-direction: row; bottom: 26px }
 }
 @media (orientation: portrait) and (max-height: 640px) and (max-width: 649px) {
   .vm-controls { display: grid; grid-template-columns: repeat(2, 36px) }
   .vm-weather h1 { font-size: 23px; line-height: 28px }
   .vm-temp { font-size: 38px; line-height: 40px }
+}
+
+.vm-map-body { position: absolute; inset: 0 }
+.vm-map-toggle {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+  padding: 0 12px; color: #c9dbfa; border: 1px solid var(--line);
+  border-radius: 12px; background: #16223e; pointer-events: auto;
+}
+.vm-local-empty { color: var(--muted); padding: 8px 4px }
+.vm-workspace[data-phone=true][data-view=map] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 112px minmax(0, 1fr) auto;
+  transition: grid-template-rows 200ms ease-out;
+}
+.vm-workspace[data-phone=true][data-expanded=true][data-view=map] {
+  grid-template-rows: min(54dvh, 430px) minmax(0, 1fr) auto;
+}
+.vm-workspace[data-phone=true][data-view=map] .vm-rail { grid-row: 3; grid-column: 1 }
+.vm-workspace[data-phone=true][data-view=map] .vm-map { z-index: 3 }
+.vm-workspace[data-phone=true][data-view=map] .vm-sidebar {
+  display: block; padding: 16px; margin: 0; border-radius: 0;
+  border-top: 1px solid var(--line); background: #0c1425;
+}
+.vm-workspace[data-phone=true] .vm-sidebar::before { display: none }
+.vm-workspace[data-phone=true] .vm-feed { gap: 0; margin-bottom: 24px }
+.vm-workspace[data-phone=true] .vm-feed header { padding: 2px 0 12px; margin: 0 }
+.vm-workspace[data-phone=true] .vm-feed h2 { font-size: 24px; line-height: 1.15; overflow-wrap: anywhere }
+.vm-workspace[data-phone=true] .vm-feed h3.vm-label { padding: 20px 0 6px }
+.vm-workspace[data-phone=true] .story {
+  display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 14px 0; border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; background: transparent;
+}
+.vm-workspace[data-phone=true] .story-caption { padding: 0; min-width: 0 }
+.vm-workspace[data-phone=true] .story-caption h3 { font-size: 16px; line-height: 1.35 }
+.vm-workspace[data-phone=true] .story-image { width: 76px; height: 64px; flex: none; border-radius: 8px }
+.vm-workspace[data-phone=true] .story[data-photo=false] .story-image,
+.vm-workspace[data-phone=true] .story-image .vibe-label { display: none }
+.vm-workspace[data-phone=true] .vm-controls { flex-direction: row; bottom: 8px }
+@media (prefers-reduced-motion: no-preference) {
+  .vm-workspace[data-phone=true] .vm-feed { animation: vm-region-enter 160ms ease-out }
+  @keyframes vm-region-enter { from { opacity: .5; transform: translateY(3px) } to { opacity: 1; transform: none } }
 }
