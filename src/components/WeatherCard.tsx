@@ -66,6 +66,7 @@ export default function WeatherCard({ name, region, category, weather, pending, 
             'Cloud cover': current.cloud + '%'
           }).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>}
+        {open && <small>Weather data from <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>}
       </> : pending ? <Loader2 className="animate-spin" aria-label="Loading weather" /> :
         <div className="vm-message">Weather unavailable<button onClick={onRetry}>Retry</button></div>}
     </section>

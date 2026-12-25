@@ -246,7 +246,6 @@ const Dashboard: React.FC = () => {
   const popular = categories.filter(cat => liveVibes.has(cat)).sort((a,b) =>
     feed.filter(item => item.category === b).length - feed.filter(item => item.category === a).length
   )[0] || 'General';
-  const initials = selectedCity.name.split(/\s+/).map(word => word[0]).join('').toUpperCase().slice(0,2);
   const searchBox = (
     <div ref={searchRef} className="vm-search" role="search">
       <div className="vm-search-field">
@@ -321,8 +320,6 @@ const Dashboard: React.FC = () => {
             {id === 'notifications' && hasNotifications && feed.length > 0 && <span className="vm-unread"/>}
           </button>
         )}
-        <button aria-label={`Center on ${selectedCity.name}`} title={selectedCity.name} className="vm-initials vm-mono"
-          onClick={() => handleSelectCity(selectedCity.id)}>{initials}</button>
       </nav>
       <main className="vm-map" aria-label="Vibe map">
         <div id="place-map" hidden={phone && !mapExpanded} className="vm-map-body">
@@ -338,11 +335,6 @@ const Dashboard: React.FC = () => {
               onClick={() => setMapExpanded(open => !open)}>
               <MapIcon size={17} aria-hidden="true"/>{mapExpanded ? 'Hide map' : 'Map'}
             </button>}
-            <span className="vm-live vm-mono" role="status">
-              <i style={{background:isError ? colors.Tense : isUpdating ? colors.Business : colors.Calm}}/>
-              {isError ? 'NEWS OFFLINE' : isUpdating ? 'UPDATING' :
-                `LIVE · ${liveVibes.size} VIBE${liveVibes.size === 1 ? '' : 'S'} ACTIVE`}
-            </span>
           </div>
           <div className="vm-chips no-scrollbar" role="group" aria-label="Filter by vibe">
             {(['All', ...categories] as VibeFilter[]).filter(c => c !== 'General' || feed.some(item => item.category === c)).map(c =>

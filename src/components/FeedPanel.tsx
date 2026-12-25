@@ -69,7 +69,6 @@ export default function FeedPanel({ items, placeInfo, region, isLoading, hasErro
       {!local.length && other.length > 0 && <p className="vm-local-empty">No matching stories in {region} right now.</p>}
       {other.length > 0 && <h3 className="vm-label">Broader coverage</h3>}
       {other.map(item => <Story item={item} key={item.id} />)}
-      <p className="vm-source">News for {region} from the publishers listed above. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>.</p>
     </section>
   );
 }
