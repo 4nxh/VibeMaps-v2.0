@@ -357,7 +357,7 @@ const Dashboard: React.FC = () => {
             <Drawer.Content className="vm-sheet glass-surface" aria-describedby={undefined} onOpenAutoFocus={e => e.preventDefault()}>
               <Drawer.Title className="sr-only">Area weather and news</Drawer.Title>
               <Drawer.Handle />
-              <div className="vm-scroll no-scrollbar" ref={panel} style={{height:`calc(${snap} * 100dvh - 24px)`}}>{content}</div>
+              <div className="vm-scroll no-scrollbar" ref={panel} style={{height:`calc(${snap} * 100dvh - 108px)`}}>{content}</div>
             </Drawer.Content>
           </Drawer.Portal>
         </Drawer.Root>
